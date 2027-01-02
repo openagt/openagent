@@ -4,8 +4,11 @@ import { hostname } from 'node:os'
 import { dirname, join } from 'node:path'
 import { actedSince, copyHome, handWhileWorking, listCopiedSessions, listSessions, projectOf, wholeDiary, workedIn, workingCard, type AnyDiaryLine, type SessionCard } from '@openagt/sessions'
 import type { InboxLine } from '@openagt/agent-driver'
-import { MISSED_WAKES, open, owe, owedForPath, owedPath, readOwed, updateOwed, type OwedLine } from './owed.js'
-import type { Plugins } from '@openagt/plugins'
+import { MISSED_WAKES, open, owe, owedForPath, owedPath, readOwed, takeOwed, updateOwed, type OwedLine } from './owed.js'
+import { NOTICE_AGAIN_MS, UNANSWERED_MS, byThread, isNotice, notGoingOn, notStarted, postNotice, settleOwed } from './unanswered.js'
+import { readState, type Held } from '@openagt/automations'
+import { sessionsHome } from '@openagt/local-data'
+import type { Plugins, Settings } from '@openagt/plugins'
 import { isAgentLogin, sameLogin } from '@openagt/team'
 import { errorMessage, nodeGitRunner, type GitRunner } from '@openagt/git'
 import { sessionsAssigned, type AssignedSessions } from '@openagt/github/plugin'
@@ -14,7 +17,7 @@ import { allHere, openedBy, openerOf, sessionsLinked } from './opener.js'
 import { reportedBy } from './reported-by.js'
 import { Inbox, KEPT_MS, type KeptInbox, type Word } from './inbox.js'
 import { idsIn, listedSince, placeOf, type Listed, type Place } from './listed.js'
-import { COMMENT_MARK, accountLogins, accountsRoot, and, branchesWorked, commentText, copyBranches, nodeGhRunner, peopleLogins, pushFork, conflictLine, redChecksLine, type GhRunner } from '@openagt/github'
+import { COMMENT_MARK, accountLogins, accountsRoot, and, branchesWorked, commentText, copyBranches, nodeGhRunner, peopleLogins, pushFork, conflictLine, redChecksLine, sessionsPage, type GhRunner } from '@openagt/github'
 import { calledHere, runsHere } from './accounts-here.js'
 
 /**
@@ -177,12 +180,10 @@ import { calledHere, runsHere } from './accounts-here.js'
  * it has its 👀, or it is for no agent, and why ({@link undecided}). So what is new for a session is what no session has, on a thread the
  * session took part in when it was written, though the session's window began after it (#3040): a comment written a moment before a
  * session went on reached nobody. What of all this no case fits is a failure, tried again at the next looks and said in the log.
- * Words that begin with `@` and a person, and call no agent, are for that person, wherever they are
- * written ({@link toSomeoneElse}, #2597): a session that would be handed them has them as context only,
- * told to do nothing about them. They are owed nothing and wake no ended session: they come with what
- * wakes it next, as the other agents' notes do. They get their 👀 as any word OpenAgent saw does, a
- * working session's as it is handed them, an ended session's at once, though they wait (#2932: Rom's
- * "@suleimansh I'll let you merge this" got none, and looked missed).
+ * Words that name a person with `@` may be for that person, on an issue as on the session's own pull request (#2597: an agent
+ * answered "@suleimansh Is there a version of this lingering around?" in suleimansh's place). They go the way of any others,
+ * and the session is told so ({@link NAMES_A_PERSON}): whether they are is the agent's to tell, as their first word does not say
+ * (#3469: "@brillout Going with: …" settled a plan). One that is not for it gets its ❤️, so no 👀 stays alone.
  * All that is new for an ended session is handed to it in one wake. With it come the notes of the other
  * agents there, what they wrote since its last turn began (the last {@link NOTES_LIMIT}: who, a
  * link, the first line), so that a session hears another agent's answers on its thread (#2725);
@@ -695,7 +696,8 @@ export interface Said {
 export function hear(said: Said, agents: readonly string[], node: Node, at: string | undefined, line: string, short: string, thread?: string, edit?: true): void {
   const body = text(node['body'])?.trim()
   const url = text(node['url'])
-  if (body !== undefined && at && agentSigned(body)) said.replies.push({ body, at, ...by(node), ...(url !== undefined ? { url } : {}), ...(thread !== undefined ? { thread } : {}), ...sessionOfComment(body) })
+  // A notice of OpenAgent's own code answers nothing, and no session wrote it.
+  if (body !== undefined && at && agentSigned(body) && !isNotice(body)) said.replies.push({ body, at, ...by(node), ...(url !== undefined ? { url } : {}), ...(thread !== undefined ? { thread } : {}), ...sessionOfComment(body) })
   const words = maintainers(node, agents)
   if (!words || !at) return
   const came: Came = { at, line: `${line}:\n${words.body}`, short: `${short}: ${words.body}`, body: words.body, ...(url !== undefined ? { url } : {}), ...seen(node), ...by(node), ...(thread !== undefined ? { thread } : {}), ...(edit ? { edit } : {}) }
@@ -1007,10 +1009,9 @@ export type Told = { session: string; text: string; by?: string; direct?: true }
  * session, what it is given, by {@link keyOf}, and from when its window of what is new counts, and the
  * comments it owes from when they are handed (`owed`), those that do not call it among them. `hand`: the session works, and its words are handed to
  * it at once, in its turn under way, never told the scheduler. `wake`: the comments it owes still, by
- * their addresses, that the words remind it of: it ended with them open. `eyesOnly`: nothing to tell
- * the session, ended, nor any to start: only words written to a person, whose 👀 is put now, and which an ended session's next wake brings it.
+ * their addresses, that the words remind it of: it ended with them open.
  */
-export type Answer = Told & { seen: string[]; by?: string; named?: string; as?: string; keys?: string[]; since?: string; hand?: true; owed?: Owing[]; wake?: string[]; eyesOnly?: true }
+export type Answer = Told & { seen: string[]; by?: string; named?: string; as?: string; keys?: string[]; since?: string; hand?: true; owed?: Owing[]; wake?: string[] }
 
 /** A comment a session owes once it is handed it: its address, it on one line, and its id on GitHub. */
 export type Owing = Pick<OwedLine, 'url' | 'said' | 'id'>
@@ -1212,32 +1213,20 @@ export const MAYBE_NOT_FOR_YOU =
 
 /** What a session is told after a thread's own text as someone edited it: it may have answered the one before, and the thread's 👀 is from before the edit. */
 export const EDITED_TEXT =
-  'The edited text above is the whole text as it is now: what you read or answered before may be out of date. When it changes what you do or what you answered, act on it, your plan included, and say on the thread what changed; when it changes nothing for you, such as a typo fixed, clear it with no reply: `github-auto-reply owed done <its address> --how "changes nothing"`.'
+  'The edited text above is the whole text as it is now: what you read or answered before may be out of date. When it changes what you do or what you answered, act on it, your plan included, and say on the thread what changed; when it changes nothing for you, such as a typo fixed, leave it with no reply: `github-auto-reply left <its address>`.'
 
 /**
- * What a session is told after words that begin with @ and someone else ({@link toSomeoneElse}): they are
- * that person's to answer, context for the session and nothing more.
+ * What a session is told after words that name someone with @, and do not call it: they may be that person's to answer. The
+ * check does not decide it: who words are for, their first word does not say.
  */
-export const ADDRESSED_TO_OTHERS =
-  'The words above that begin with @ and someone other than you are written to that person, not to you. You have them for context only: do nothing they ask, do not answer them, and put no 🚀 on them; there is nothing to clear.'
+export const NAMES_A_PERSON =
+  'A comment above that names a person with @ may be written to that person, most likely so when it begins with their name. One that is: do not answer in their place, and do nothing it asks of them; leave it with `github-auto-reply left <its address>` (❤️). When it also settles a choice of yours or asks something of you, it is for you too: put 🚀 on it and act on that.'
 
-/** The login words begin with, as `@login`, after any lines they quote: who they are written to. None for a team's `@org/team` or a package's `@scope/name`. */
-function addressedTo(body: string): string | undefined {
-  const first = body.split('\n').find(line => line.trim() !== '' && !/^\s*>/.test(line))
-  return /^\s*@([a-z\d](?:[a-z\d-]*[a-z\d])?)(?![\w/-])/i.exec(first ?? '')?.[1]
-}
+/** An `@login` in prose: not an address (`a@b`), a path, nor a team's or a package's name (`@org/team`). */
+const SOMEONE = /(?<![\w/@.])@[a-z\d](?:[a-z\d-]*[a-z\d])?(?![\w/-])/i
 
-/**
- * Whether words that do not call the agent are written to someone other than the session that works as
- * `account`: they begin with @ and another login, or with a person's own, one of `people`, whatever
- * account the session works as (#2665). Such words are for that person, on an issue as on a pull request,
- * the session's own too (#2803: brillout's agent took a comment to brillout as its work; #2597: an agent
- * answered "@suleimansh Is there a version of this lingering around?" in suleimansh's place).
- */
-export function toSomeoneElse(body: string, account: string | undefined, people: readonly string[] = []): boolean {
-  const to = addressedTo(body)?.toLowerCase()
-  return to !== undefined && (to !== account?.toLowerCase() || people.some(person => person.toLowerCase() === to))
-}
+/** Whether `body` names someone with @, where GitHub reads it as prose ({@link prose}). */
+export const namesSomeone = (body: string): boolean => SOMEONE.test(prose(body))
 
 /** The most notes of other agents a wake lists: the last ones. */
 export const NOTES_LIMIT = 5
@@ -1288,8 +1277,6 @@ export function answersFor(threads: Thread[], cards: readonly ReadSession[], hos
   const same = (a: string | undefined, b: string | undefined) => a !== undefined && b !== undefined && a.toLowerCase() === b.toLowerCase()
   // A session that names no account worked as the account sessions use: when that is not known, as any.
   const accountOfSession = (session: Ran): string | undefined => session.as ?? accounts.runsAs
-  /** Whether a comment is written to someone other than the session that works as `account` ({@link toSomeoneElse}): a thread's own text is for whoever works on it. */
-  const aside = (c: Came, account: string | undefined): boolean => !c.edit && c.body !== undefined && toSomeoneElse(c.body, account, accounts.people)
   const worksAs = (session: Ran, account: string | undefined) => accountOfSession(session) === undefined || account === undefined || same(accountOfSession(session), account)
   const answers: Answer[] = []
   for (const thread of threads) {
@@ -1378,17 +1365,8 @@ export function answersFor(threads: Thread[], cards: readonly ReadSession[], hos
       const all = oldestFirst([...[...calls, ...more, ...merged].filter(isNew), ...broken]).filter(c => !had?.keys.includes(keyOf(c)))
       const came = once(all)
       const called = (c: Came) => calls.some(call => keyOf(call) === keyOf(c))
-      // Words that begin with @ and a person are for that person: context for the session, owed nothing, though they get their 👀.
-      // They wake no ended session: they wait, not given yet, their 👀 put now (`eyesOnly`), and come with what wakes it next.
-      const toOthers = (c: Came) => !called(c) && aside(c, accountOfSession(session))
-      const forIt = came.filter(c => !toOthers(c))
       if (came.length === 0) continue
-      const as = session.as !== undefined ? { as: session.as } : {}
-      if (forIt.length === 0 && !session.running) {
-        answers.push({ session: session.id, text: '', seen: told('', came).seen, keys: all.map(keyOf), ...as, eyesOnly: true })
-        continue
-      }
-      answers.push({ ...tellSession(thread, session, came, { forIt, since: from, called, mine, account: accountOfSession(session) }), keys: all.map(keyOf) })
+      answers.push({ ...tellSession(thread, session, came, { since: from, called, mine, account: accountOfSession(session) }), keys: all.map(keyOf) })
     }
     // A new session for each account called with no session of its own on the thread; on a thread with no session at all, a call that names
     // none goes with the last that names one, as one session.
@@ -1399,13 +1377,13 @@ export function answersFor(threads: Thread[], cards: readonly ReadSession[], hos
     }
     const calls = since !== undefined ? cameAfter(thread.calls.filter(call => routeOf(call) === undefined && waitsFor(call) === undefined && open(call)), since) : []
     // What its caller, or a teammate, says next goes with a call whose session is not started yet, not after it.
-    const next = calls.length === 0 ? [] : oldestFirst(talk.filter(c => Date.parse(c.at) >= Date.parse(byTime[0]!.at) && talkingTo(c).includes('new') && waitsFor(c) === undefined && open(c) && !aside(c, accounts.runsAs))).map(({ named: _named, ...c }) => c)
-    // On a thread the agent opened, or wrote on, whose session is not found, every word but those written to a person starts one, as
+    const next = calls.length === 0 ? [] : oldestFirst(talk.filter(c => Date.parse(c.at) >= Date.parse(byTime[0]!.at) && talkingTo(c).includes('new') && waitsFor(c) === undefined && open(c))).map(({ named: _named, ...c }) => c)
+    // On a thread the agent opened, or wrote on, whose session is not found, every word starts one, as
     // a call of that account does: none is dropped for want of its session (#3035, #3037). What was said before it last wrote, it had.
     const { lost } = thread
     const orphans: Came[] =
       lost !== undefined && lostSince !== undefined
-        ? cameAfter(talk.filter(c => inbox?.(keyOf(c)).state !== 'settled' && waitsFor(c) === undefined && !aside(c, lost.account)), lostSince).filter(c => lost.wrote === undefined || Date.parse(c.at) > Date.parse(lost.wrote)).map(c => ({ ...c, named: lost.account }))
+        ? cameAfter(talk.filter(c => inbox?.(keyOf(c)).state !== 'settled' && waitsFor(c) === undefined), lostSince).filter(c => lost.wrote === undefined || Date.parse(c.at) > Date.parse(lost.wrote)).map(c => ({ ...c, named: lost.account }))
         : []
     const fresh = oldestFirst([...calls, ...orphans, ...next])
     const lead = [...fresh].reverse().find(call => accountOf(call) !== undefined)
@@ -1417,11 +1395,8 @@ export function answersFor(threads: Thread[], cards: readonly ReadSession[], hos
     // Two agents a call named that work as one account are one session, told the call once.
     for (const all of groups.values()) {
       const came = once(all)
-      answers.push({ ...startOn(thread, came, { takesOver: came.some(c => orphans.includes(c)), maybe: came.some(c => !calls.includes(c) && !c.edit) }), keys: all.map(keyOf) })
+      answers.push({ ...startOn(thread, came, { takesOver: came.some(c => orphans.includes(c)), talk: came.filter(c => !calls.includes(c) && !c.edit) }), keys: all.map(keyOf) })
     }
-    // Words written to a person start none, and get their 👀 all the same: OpenAgent saw them (#2932).
-    const asides = lost === undefined || lostSince === undefined ? [] : cameAfter(talk.filter(c => open(c) && aside(c, lost.account)), lostSince).filter(c => lost.wrote === undefined || Date.parse(c.at) > Date.parse(lost.wrote))
-    if (asides.length > 0) answers.push({ for: thread.url, text: '', seen: told('', asides).seen, keys: asides.map(keyOf), as: lost!.account, eyesOnly: true })
   }
   return answers
 }
@@ -1454,26 +1429,29 @@ export function undecided(
 const nameOf = (thread: Thread): string => `${thread.kind} #${thread.number} (${thread.url})${thread.closed !== undefined ? `, ${thread.closed}` : ''}`
 
 /**
- * What `session` is told of `came` on `thread`: `forIt`, those of it not written to a person, which it owes; `called`, those that
+ * What `session` is told of `came` on `thread`, whose words it owes: `called`, those that
  * call it; `mine`, its own pull request; `since`, from when its window counts.
  */
-function tellSession(thread: Thread, session: Ran, came: Came[], { forIt, since, called, mine, account }: { forIt: Came[]; since: string; called: (c: Came) => boolean; mine: boolean; account: string | undefined }): Answer {
+function tellSession(thread: Thread, session: Ran, came: Came[], { since, called, mine, account }: { since: string; called: (c: Came) => boolean; mine: boolean; account: string | undefined }): Answer {
   // Elsewhere than on its own pull request, the words that do not call it may be people talking to each other, or to
   // themselves (#2588: whoever opened the issue, a note to self): they get their 👀 and are owed all the same, and the
   // session is told it may leave one not for it, clearing it (#2770).
   const maybe = (c: Came): boolean => !mine && !called(c) && !c.edit
   const where = mine || session.id === thread.opener ? `your ${nameOf(thread)}` : nameOf(thread)
   const head = session.running ? `New on ${where}:` : `On ${where}, since your last turn began:`
-  const words = { ...told(head, came), ...owedOf(forIt) }
+  const words = toldOwing(head, came)
   // Woken, it hears what the other agents wrote there since its last turn began, which wakes nobody (#2725).
   const notes = session.running ? [] : notesOf(thread.replies, account, session.turnStartedAt ?? since)
   const noted = notes.length > 0 ? [`Other agents wrote there since your last turn began (the last ${NOTES_LIMIT} at most, each by its first line):\n${notes.join('\n')}\n\n${OTHER_AGENTS_NOTES}`] : []
-  const after = [...(came.some(c => c.merge) ? [MERGED_LINE] : []), ...(came.some(c => c.commit) ? [REVIEW_LINE] : []), ...(forIt.some(c => c.edit) ? [EDITED_TEXT] : []), ...(forIt.some(maybe) ? [MAYBE_NOT_FOR_YOU] : []), ...(forIt.length < came.length ? [ADDRESSED_TO_OTHERS] : []), ...noted]
-  return { session: session.id, ...words, text: [words.text, ...after].join('\n\n'), since, ...(session.as !== undefined ? { as: session.as } : {}), ...onePersons(forIt.length > 0 ? forIt : came), ...(session.running ? { hand: true as const } : {}) }
+  const after = [...(came.some(c => c.merge) ? [MERGED_LINE] : []), ...(came.some(c => c.commit) ? [REVIEW_LINE] : []), ...(came.some(c => c.edit) ? [EDITED_TEXT] : []), ...(came.some(maybe) ? [MAYBE_NOT_FOR_YOU] : []), ...(came.some(c => !called(c) && namesPerson(c)) ? [NAMES_A_PERSON] : []), ...noted]
+  return { session: session.id, ...words, text: [words.text, ...after].join('\n\n'), since, ...(session.as !== undefined ? { as: session.as } : {}), ...onePersons(came), ...(session.running ? { hand: true as const } : {}) }
 }
 
-/** What a new session for `came` on `thread` is told: what called it, or, `takesOver`, what was said where the session that opened it or wrote there is not found. `maybe`: some of it calls nobody. */
-function startOn(thread: Thread, came: Came[], { takesOver, maybe }: { takesOver: boolean; maybe: boolean }): Answer {
+/** Whether a comment, not a thread's own text, names someone with @. */
+const namesPerson = (c: Came): boolean => !c.edit && c.body !== undefined && namesSomeone(c.body)
+
+/** What a new session for `came` on `thread` is told: what called it, or, `takesOver`, what was said where the session that opened it or wrote there is not found. `talk`: what of it calls nobody. */
+function startOn(thread: Thread, came: Came[], { takesOver, talk }: { takesOver: boolean; talk: readonly Came[] }): Answer {
   const editableHead = thread.head?.editable ? thread.head : undefined
   const on =
     thread.branch !== undefined
@@ -1491,7 +1469,8 @@ function startOn(thread: Thread, came: Came[], { takesOver, maybe }: { takesOver
   const words = toldOwing(head, came)
   const after = [
     ...(came.some(c => c.edit) ? [EDITED_TEXT] : []),
-    ...(maybe ? [MAYBE_NOT_FOR_YOU] : []),
+    ...(talk.length > 0 ? [MAYBE_NOT_FOR_YOU] : []),
+    ...(talk.some(namesPerson) ? [NAMES_A_PERSON] : []),
     ...(thread.kind === 'discussion' ? [discussionLine(thread.number)] : []),
     ...(editableHead !== undefined ? [editableForkLine(thread.number, editableHead)] : []),
     ...(thread.outsider ? [outsiderLine(thread.opened?.by, by)] : []),
@@ -1920,6 +1899,8 @@ export async function listReplies(
     diary?: (session: SessionCard) => Promise<readonly AnyDiaryLine[]>
     /** Where this computer's dashboard is, as a link to one of its sessions opens. */
     dashboard?: () => Promise<string>
+    /** What holds back what the scheduler was told: the session to go on, or what a new one is for. */
+    heldBack?: (item: string) => Promise<Held | undefined>
     log?: (line: string) => void
   } = {},
 ): Promise<Told[]> {
@@ -1997,7 +1978,7 @@ export async function listReplies(
   const see = (ids: readonly string[], as: string | undefined): Promise<void> => inbox.see(ids, as, put, now, log)
   await inbox.seeAgain(put, now, log)
   const etags: Looked['etags'] = {}
-  let changed = started || looked.inbox === undefined || inbox.eager(now)
+  let changed = started || looked.inbox === undefined || inbox.eager(now) || inbox.overdue(now, UNANSWERED_MS).length > 0
   for (const what of Object.keys(CHANGED) as (keyof typeof CHANGED)[]) {
     const asked = await changedSince(gh, repo, CHANGED[what], looked.etags[what])
     if (asked.etag !== undefined) etags[what] = asked.etag
@@ -2045,6 +2026,14 @@ export async function listReplies(
     const place = row.session === undefined && !has.has(row.id) ? placeOf(row.on) : undefined
     if (place !== undefined) wanted.set(place.number, place)
   }
+  // And the thread of what an ended session owes still: whether its account answered there is asked below.
+  for (const card of mine) {
+    if (card.status === 'running') continue
+    for (const line of open(await readOwed(owedOf(card.id)))) {
+      const place = now - Date.parse(line.handed) < LOST_MS ? placeOf(line.url) : undefined
+      if (place !== undefined && !inRead.has(place.number)) wanted.set(place.number, place)
+    }
+  }
   const alone = wanted.size > 0 ? await readAlone(gh, repo, [...wanted.values()]) : { read: [], gone: [], failed: [] }
   const parsed = parseThreads(withAlone(whole, alone.read), parsing).map(withAssignedSessions)
   // The account sessions use: a session whose record names none worked as it.
@@ -2080,23 +2069,13 @@ export async function listReplies(
     if (call.named === undefined) continue
     resolved.set(`${(call.by ?? 'ghost').toLowerCase()} ${call.named.toLowerCase()}`, (await askCalledAs(call.by ?? 'ghost', call.named)) ?? runsAs)
   }
-  const all = answersFor(threads, cards, host, deps.since, given, { resolve: (writer, named) => resolved.get(`${writer.toLowerCase()} ${named.toLowerCase()}`), ...(runsAs !== undefined ? { runsAs } : {}), people }, deps.since !== undefined ? new Date(Math.max(Date.parse(deps.since), now - LOST_MS)).toISOString() : undefined, key => ({ state: inbox.state(key) ?? (first ? undefined : 'settled'), to: inbox.waitsFor(key) }))
-  // Words written to a person that wait for an ended session's next wake get their 👀 now, each once, as the session's account: OpenAgent saw them (#2932).
-  const eyesOnly = all.filter(answer => answer.eyesOnly)
-  const found = all.filter(answer => !answer.eyesOnly)
+  const found = answersFor(threads, cards, host, deps.since, given, { resolve: (writer, named) => resolved.get(`${writer.toLowerCase()} ${named.toLowerCase()}`), ...(runsAs !== undefined ? { runsAs } : {}), people }, deps.since !== undefined ? new Date(Math.max(Date.parse(deps.since), now - LOST_MS)).toISOString() : undefined, key => ({ state: inbox.state(key) ?? (first ? undefined : 'settled'), to: inbox.waitsFor(key) }))
   // The first look finds an empty inbox, and tells what is new by each session's window: that comes in now, and the rest is past.
   if (first) {
-    const fresh = new Set(all.flatMap(answer => answer.keys ?? []))
+    const fresh = new Set(found.flatMap(answer => answer.keys ?? []))
     for (const [key, word] of words) {
       if (fresh.has(key)) inbox.add(key, wordAt(word), now, true)
       else inbox.pass(key, wordAt(word), now)
-    }
-  }
-  for (const answer of eyesOnly) {
-    await see(answer.seen, answer.as)
-    for (const key of answer.keys ?? []) {
-      if ('session' in answer) inbox.wait(key, `It is written to a person: session ${answer.session} has it with what wakes it next`, answer.session)
-      else inbox.leave(key, 'it is written to a person', log)
     }
   }
   // A working session is handed its words at once, each thing once: one that ended as they came is handed them at the next look, as an ended session is.
@@ -2122,7 +2101,7 @@ export async function listReplies(
   const { left: toScheduler, elsewhere } = await leftToOthers(found.filter(answer => !answer.hand), looked.elsewhere ?? [], gh, repo, accountOfNew, ours)
   // What is told the scheduler waits for the session it starts or wakes; what another computer took is its; and what went to nobody
   // is for no agent, and why, or a failure, tried again at the next look.
-  const decided = new Set(all.filter(answer => answer.eyesOnly || answer.hand).flatMap(answer => answer.keys ?? []))
+  const decided = new Set(found.filter(answer => answer.hand).flatMap(answer => answer.keys ?? []))
   for (const answer of found.filter(answer => !answer.hand)) {
     for (const key of answer.keys ?? []) {
       decided.add(key)
@@ -2137,27 +2116,31 @@ export async function listReplies(
     if (none !== undefined) inbox.leave(key, none, log)
     else inbox.hold(key, why!)
   }
-  // What this computer's sessions owe: what their account answered since is cleared; a session that ended with a comment open is woken for it, once.
+  // What this computer's sessions owe: what their account answered since is cleared; a session that ended with a comment open is woken for it, once,
+  // and what it ends with open after that, its writer is told (`unanswered.ts`).
   const comments = threads.flatMap(thread => [...thread.calls, ...thread.talk].map(came => ({ came, thread })))
   const replies = threads.flatMap(thread => thread.replies)
+  /** A notice GitHub refused is posted again, later. */
+  const refusedNotice = (err: unknown): { again: number } => (log(`[github-auto-reply] what waits for an agent could not be said on GitHub: ${errorMessage(err)}`), { again: now + NOTICE_AGAIN_MS })
+  /** The session's page on the dashboard. */
+  const pageOf = async (session: string): Promise<string> => `${sessionsPage(await dashboard(), dirOf(session) === sessionsHome() ? undefined : dirOf(session))}/${encodeURIComponent(session)}`
   for (const card of mine) {
     const as = typeof card.caller?.['gitAccount'] === 'string' ? card.caller['gitAccount'] : undefined
-    const before = await readOwed(owedOf(card.id))
-    if (open(before).length === 0) continue
-    // What its account answered, by the comment's address: written over the list as it is now, so a line the agent cleared meanwhile stays as it said.
-    const answered = new Map(open(before).flatMap(line => {
-      const reply = answeredBy(line, comments.find(c => c.came.url === line.url)?.came, replies, as)
-      return reply === undefined ? [] : [[line.url, { at: reply.at, how: reply.url ?? 'replied' }] as const]
-    }))
-    let standing = answered.size === 0 ? before : await updateOwed(owedOf(card.id), lines => lines.map(line => (line.done === undefined && answered.has(line.url) ? { ...line, done: answered.get(line.url)! } : line)))
-    if (card.status === 'running' || card.endedAt === undefined) continue
+    const path = owedOf(card.id)
+    // One that failed before its agent began never took what it was started for: it owes it all the same.
+    const startedFor = card.caller?.['for']
+    if (card.status === 'failed' && typeof startedFor === 'string' && !waiting.some(handed => handed.for === startedFor)) {
+      for (const from of new Set([owedForOf(startedFor, as), owedForOf(startedFor)])) if ((await readOwed(from)).length > 0) await takeOwed(from, path)
+    }
+    const standing = open(await readOwed(path))
+    if (standing.length === 0) continue
     // A wake whose leg failed before its agent did anything (Claude Code refused the account, the program did not start) was
     // none: it is given back, a few times at most, and the line wakes the session again.
     const leg = card.turnStartedAt ?? card.startedAt
-    const missed = card.status !== 'failed' ? [] : open(standing).filter(line => line.woken !== undefined && Date.parse(leg) >= Date.parse(line.woken) && (line.missed ?? 0) < MISSED_WAKES)
+    const missed = card.status !== 'failed' ? [] : standing.filter(line => line.woken !== undefined && Date.parse(leg) >= Date.parse(line.woken) && (line.missed ?? 0) < MISSED_WAKES)
     if (missed.length > 0 && (await acted(card, leg)) === false) {
       const back = new Set(missed.map(line => line.url))
-      standing = await updateOwed(owedOf(card.id), lines =>
+      await updateOwed(path, lines =>
         lines.map(line => {
           if (!back.has(line.url) || line.done !== undefined) return line
           const { woken: _woken, ...rest } = line
@@ -2165,15 +2148,25 @@ export async function listReplies(
         }),
       )
     }
-    // Woken once for a line it had before it ended, that a look has seen since (one handed by the last look may be answered
-    // in a moment), and that its account wrote nothing on since it came: such a reply may answer it in words no rule reads.
-    const owes = open(standing).filter(line => {
-      const on = comments.find(c => c.came.url === line.url)
-      const repliedSince = on !== undefined && on.thread.replies.some(reply => (as === undefined || reply.by?.toLowerCase() === as.toLowerCase()) && Date.parse(reply.at) > Date.parse(on.came.at))
-      return line.woken === undefined && Date.parse(line.handed) < Date.parse(card.endedAt!) && looked.wholeAt !== undefined && Date.parse(line.handed) < looked.wholeAt && !repliedSince
+    const wrote = (reply: Reply): boolean => as === undefined || reply.by?.toLowerCase() === as.toLowerCase()
+    const owes = await settleOwed({
+      card, path, now, log, cwd: repo,
+      gh: () => actAs(as),
+      // By the comment's address: what its account wrote that links to it, quotes it, or is in its thread.
+      answer: line => answeredBy(line, comments.find(c => c.came.url === line.url)?.came, replies, as),
+      since: line => {
+        const on = placeOf(line.url)?.url.toLowerCase()
+        const thread = threads.find(thread => thread.url.toLowerCase() === on) ?? comments.find(c => c.came.url === line.url)?.thread
+        if (thread === undefined) return 'unread'
+        const from = Date.parse(comments.find(c => c.came.url === line.url)?.came.at ?? line.handed)
+        return thread.replies.find(reply => wrote(reply) && Date.parse(reply.at) > from)
+      },
+      looked: line => looked.wholeAt !== undefined && Date.parse(line.handed) < looked.wholeAt,
+      acted: since => acted(card, since),
+      page: () => pageOf(card.id),
     })
     if (owes.length === 0) continue
-    const reminder = ['On GitHub, you were handed these and have not cleared them:', ...owes.map(line => `- ${line.said} (${line.url})`)].join('\n')
+    const reminder = owedReminder(owes)
     const wake = owes.map(line => line.url)
     const at = toScheduler.findIndex(answer => 'session' in answer && answer.session === card.id)
     const its = toScheduler[at]
@@ -2190,8 +2183,32 @@ export async function listReplies(
       await oweTo(answer.session, answer.owed ?? [], now)
       } else if (answer.owed !== undefined) await updateOwed(owedForOf(answer.for, answer.gitAccount), lines => owe(lines, answer.owed!.map(line => ({ ...line, handed: new Date(now).toISOString() }))))
   }
-  // What is told the scheduler gets its 👀 now, as it is seen: but words that have theirs, told before or written to a person.
+  // What is told the scheduler gets its 👀 now, as it is seen: but words that have theirs, told before.
   for (const answer of answers) await see(answer.seen, answer.as)
+  // What waits too long for its session, its writer is told, and why, once for each thread.
+  const heldBack = deps.heldBack ?? (item => heldBackIn(repo, plugins.settings, item))
+  for (const answer of answers) {
+    const item = 'session' in answer ? answer.session : answer.for
+    const notice = async (urls: string[], textOf: (held: Held | undefined, automations: string) => string): Promise<string> =>
+      postNotice(await actAs(answer.as), { cwd: repo, number: byThread(urls)[0]!.number }, urls, textOf(await heldBack(item), `${await dashboard()}/automations`))
+    for (const on of new Set(inbox.overdue(now, UNANSWERED_MS, answer.keys ?? []).map(row => row.on))) {
+      const rows = inbox.overdue(now, UNANSWERED_MS, answer.keys ?? []).filter(row => row.on === on)
+      const urls = rows.map(row => row.url ?? row.on)
+      const said = inbox.saidOn(on)
+      const told = said !== undefined ? { url: said } : await notice(urls, (held, automations) => notStarted(urls, held, automations)).then(url => ({ url }), refusedNotice)
+      inbox.say(rows.map(row => row.key), told)
+    }
+    const card = 'session' in answer && answer.wake !== undefined ? cards.find(card => card.id === answer.session) : undefined
+    if (card === undefined || now - Date.parse(card.endedAt ?? '') < UNANSWERED_MS) continue
+    const untold = open(await readOwed(owedOf(card.id))).filter(line => answer.wake!.includes(line.url) && line.notice === undefined && now - Date.parse(line.handed) < LOST_MS)
+    for (const { urls } of byThread(untold.map(line => line.url))) {
+      const page = await pageOf(card.id)
+      const told = await notice(urls, (held, automations) => notGoingOn(urls, held, automations, page)).then(url => ({ url }), refusedNotice)
+      if ('url' in told) await updateOwed(owedOf(card.id), lines => lines.map(line => (urls.includes(line.url) ? { ...line, notice: told.url } : line)))
+    }
+  }
+  // One that waits and is told nobody now, as on a thread GitHub does not answer, makes no look after this one read everything again.
+  inbox.say(inbox.overdue(now, UNANSWERED_MS).map(row => row.key), { again: now + NOTICE_AGAIN_MS })
   // What a session owes is a person's words, new (`owed`) or still open from before (`wake`).
   const told = answers.map(({ seen: _seen, named: _named, as: _as, keys: _keys, since: _since, hand: _hand, owed, wake, ...answer }): Told => ({ ...answer, ...(owed !== undefined || wake !== undefined ? { direct: true as const } : {}) }))
   const handed = answers.map(
@@ -2209,6 +2226,15 @@ export async function listReplies(
   await writeLooked(cache, { etags, wholeAt: now, mergesFrom, ...(openNow !== undefined ? { open: openNow } : {}), ...(handed.length > 0 ? { handed } : {}), ...(given.length > 0 ? { given } : {}), ...(discussions.length > 0 ? { discussions } : {}), ...(discussionsOn ? { discussionsOn } : {}), ...(elsewhere.length > 0 ? { elsewhere } : {}), ...(Object.keys(openers).length > 0 ? { openers } : {}), inbox: { ...inbox.kept(now, log), listed: lists?.to ?? now } })
   return told
 }
+
+/** What holds back the `item` the scheduler was told of, the session to go on or what a new one is for, as its last tick of the project at `repo` left it: none when it does not say. */
+export async function heldBackIn(repo: string, settings: Settings, item: string): Promise<Held | undefined> {
+  const { lastTick } = await readState(repo, settings)
+  return lastTick?.decisions.find(decision => decision.automation === REPLY && decision.item === item)?.held
+}
+
+/** What an ended session is told of the comments it owes still. */
+export const owedReminder = (lines: readonly Pick<OwedLine, 'said' | 'url'>[]): string => ['On GitHub, you were handed these and have not cleared them:', ...lines.map(line => `- ${line.said} (${line.url})`)].join('\n')
 
 /** The quoted lines of a reply, each block of them as one text, its spaces made one. */
 function quotesOf(body: string): string[] {

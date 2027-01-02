@@ -32,7 +32,18 @@ export interface TickDecision {
   outcome: string
   /** The session's id, when one was started or resumed. */
   session?: string
+  /** What an item of an automation with `each` is, when none was started or resumed for it: what the session was to be for, or the session to resume. */
+  item?: string
+  /** What held it back, when it waits for that alone: the outcome in a word a plugin can act on, with no account named. */
+  held?: Held
 }
+
+/**
+ * What holds a session back that an automation has work for: as many of its sessions work as may at once (`busy`), a plugin
+ * that limits unattended work (`usage-limit`), every account of its coding agent at its own limit (`account-limit`), or a
+ * coding agent that cannot start, such as one signed out (`not-ready`).
+ */
+export type Held = 'busy' | 'usage-limit' | 'account-limit' | 'not-ready'
 
 /** One automation of the schedule as the tick read it, for a dashboard to list with its switch. */
 export interface ListedAutomation {

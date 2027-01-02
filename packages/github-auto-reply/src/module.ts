@@ -7,7 +7,7 @@ import { dashboardUrl } from '@openagt/local-data/secure-address'
 import { mkdir } from 'node:fs/promises'
 import { homedir, hostname } from 'node:os'
 import { join } from 'node:path'
-import { handWhileWorking, listSessions, lockHolder, readyToRun, sessionIdFrom, startResume, startSession, wholeDiary, workingCard, type SpawnedResume, type SpawnedSession } from '@openagt/sessions'
+import { actedSince, handWhileWorking, listSessions, lockHolder, readyToRun, sessionIdFrom, startResume, startSession, wholeDiary, workingCard, type SpawnedResume, type SpawnedSession } from '@openagt/sessions'
 import type { SkillsPlugin } from '@openagt/skills/plugin'
 import { isPidAlive } from '@openagt/agent-driver'
 import { accountLogins, accountsRoot, ghAs, nodeGhRunner, peopleLogins } from '@openagt/github'
@@ -102,6 +102,7 @@ export function unheardDeps(app: AppContext): UnheardDeps {
       await startResume(session.home, unheardResume(session.card.id, text, by))
       return true
     },
+    acted: (session, since) => actedSince(session.home, session.card.id, since),
     owed: session => owedPath(session.home, session.card.id),
     owedFor: (thread, account) => owedForPath(home, thread, account),
     keptAt: join(home, OPENAGENT_DIR, 'github-auto-reply', 'unheard.json'),

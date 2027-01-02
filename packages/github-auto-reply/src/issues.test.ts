@@ -8,6 +8,7 @@ import { test } from 'node:test'
 import type { SessionCard } from '@openagt/sessions'
 import { ISSUES_READ_EVERY_MS, issuesArgs, listNewIssues, listSessionsOnIssues, newIssues, sessionsOnIssues, writesArgs } from './issues.js'
 import { readOwed } from './owed.js'
+import { NAMES_A_PERSON } from './replies.js'
 
 // The new issues an agent answers (#2588): opened since the automation was switched on, and none that a
 // session, an agent or a maintainer has already taken.
@@ -263,7 +264,7 @@ test("whoever opened an issue adding to it in comments gets 👀 on each, with t
     put.length = 0
     await look()
     assert.deepEqual(put, [], 'no second 👀')
-    // One written to a person is for that person, and gets its 👀 all the same: OpenAgent saw it (#2932).
+    // One that names a person is no exception.
     open = [rom(said('c1'), said('c2'), said('c4'), { ...said('c5'), body: '@suleimansh What do you think?' })]
     await look()
     assert.deepEqual(put, ['brillout-agent c4 EYES, c5 EYES'])
@@ -272,7 +273,7 @@ test("whoever opened an issue adding to it in comments gets 👀 on each, with t
   }
 })
 
-test("a new issue's session owes it, as a call, and the comments its opener wrote in it, each as it gets its 👀, but one written to a person: its agent puts its 🚀 on each and clears it (#3024)", async () => {
+test("a new issue's session owes it, as a call, and the comments its opener wrote in it, each as it gets its 👀, also one that names a person: its agent puts its 🚀 or ❤️ on each and clears it (#3024)", async () => {
   const dir = await mkdtemp(join(tmpdir(), 'issues-owed-'))
   try {
     const url = 'https://github.com/o/r/issues/1'
@@ -289,11 +290,11 @@ test("a new issue's session owes it, as a call, and the comments its opener wrot
       { url, said: '@brillout opened #1: Dark mode', id: 'I_1' },
       { url: `${url}#c1`, said: '@brillout on #1: It is on Linux.', id: 'c1' },
     ], "where the session started for it as the opener's account takes it as it starts")
-    // Once each: a comment written since is owed at the first look after it; one written to a person is not.
+    // Once each: a comment written since is owed at the first look after it.
     open = [{ ...open[0]!, comments: { nodes: [said('c1'), said('c2'), said('c3', '@suleimansh What do you think?')] } }]
     await look()
-    assert.equal((await look())[0]!.text, `${head}\n- @brillout commented (${url}#c1):\nWords c1.\n- @brillout commented (${url}#c2):\nWords c2.`, 'as it is told again: every one it owes, not the one written to a person')
-    assert.deepEqual((await owed()).map(line => line.id), ['I_1', 'c1', 'c2'])
+    assert.equal((await look())[0]!.text, `${head}\n- @brillout commented (${url}#c1):\nWords c1.\n- @brillout commented (${url}#c2):\nWords c2.\n- @brillout commented (${url}#c3):\n@suleimansh What do you think?\n\n${NAMES_A_PERSON}`, 'as it is told again: every one it owes')
+    assert.deepEqual((await owed()).map(line => line.id), ['I_1', 'c1', 'c2', 'c3'])
   } finally {
     await rm(dir, { recursive: true, force: true })
   }
@@ -377,4 +378,80 @@ test("an issue an agent's account opened starts a session as that account, whoev
   assert.deepEqual(await look({}), [{ by: 'Brillout-Agent', agent: true, gitAccount: 'brillout-agent' }], "this computer's own person's")
   assert.deepEqual(await look(undefined), [{ gitAccount: 'brillout-agent' }], "the scheduler's own")
   assert.deepEqual(await look(undefined, ['brillout-agent']), [{ by: 'Brillout-Agent', gitAccount: 'brillout-agent' }])
+})
+
+/** A look each time at a repository whose one issue is `world.issue`, opened by brillout: what was posted there, and the reactions put. */
+async function waitingIssue() {
+  const dir = await mkdtemp(join(tmpdir(), 'issues-waiting-'))
+  const url = 'https://github.com/o/r/issues/1'
+  const said = (id: string, login: string, body: string) => ({ id, url: `${url}#${id}`, ...comment(login, body, 'MEMBER') })
+  const world: { comments: Record<string, unknown>[]; state: string; cards: SessionCard[]; refuses: boolean } = { comments: [said('c1', 'brillout', 'On Linux.')], state: 'OPEN', cards: [], refuses: false }
+  const posted: string[] = []
+  const reacted: string[] = []
+  let now = Date.parse(LATER)
+  const whole = () => issue(1, { id: 'I_1', author: { login: 'brillout' }, authorAssociation: 'MEMBER', state: world.state, comments: { nodes: world.comments } })
+  const gh = async (args: string[]): Promise<string> => {
+    const query = args.at(-1)!
+    if (args[1] !== 'graphql') return 'HTTP/2.0 200 OK\n\n[]'
+    return JSON.stringify(query.includes('issue(number: 1)') ? { data: { repository: { issue: whole() } } } : answer(world.state === 'OPEN' ? [whole()] : []))
+  }
+  const actAs = async (login: string | undefined) => async (args: string[]): Promise<string> => {
+    if (args[1]!.includes('/discussions/')) throw new Error('gh: HTTP 404')
+    const body = args.find(arg => arg.startsWith('body='))?.slice('body='.length)
+    if (body !== undefined) {
+      if (world.refuses) throw new Error('gh: HTTP 403')
+      posted.push(`${login}: ${body.split('\n')[2]!}`)
+      world.comments.push(said(`n${posted.length}`, login!, body))
+      return JSON.stringify({ id: 1, url: `${url}#n` })
+    }
+    reacted.push(...[...args.at(-1)!.matchAll(/(add|remove)Reaction\(input: \{ subjectId: "(\w+)", content: (\w+)/g)].map(m => `${m[1]} ${m[3]} ${m[2]}`))
+    return '{}'
+  }
+  const owedFor = () => join(dir, 'for.json')
+  const look = (minutes: number) => {
+    now = Date.parse(LATER) + minutes * 60_000
+    return listNewIssues(dir, memorySettings(), { since: SINCE, gh, actAs, sessions: async () => world.cards, agents: () => ['brillout-agent'], people: async () => ['brillout'], runsAs: () => 'brillout-agent', calledAs: async () => 'brillout-agent', cache: join(dir, 'issues.json'), owedFor, now: () => now, heldBack: async () => 'usage-limit', dashboard: async () => 'https://box.example' })
+  }
+  return { world, posted, reacted, look, said, url, owed: () => readOwed(owedFor()), done: () => rm(dir, { recursive: true, force: true }) }
+}
+
+test('a new issue no agent could start on for 10 minutes is told so, once, which answers nothing: it is told the scheduler until its session starts (#3469)', async () => {
+  const f = await waitingIssue()
+  try {
+    for (const minutes of [0, 5, 9.9]) assert.deepEqual(numbers(await f.look(minutes)), [1])
+    assert.equal(f.posted.length, 0)
+    f.world.refuses = true
+    for (const minutes of [10, 11, 14]) await f.look(minutes)
+    f.world.refuses = false
+    for (const minutes of [15, 16, 60]) assert.deepEqual(numbers(await f.look(minutes)), [1])
+    assert.deepEqual(f.posted, ['brillout-agent: **No agent has started on this issue yet:** automations have reached their usage limit. One starts by itself once there is usage again. To start it now, press "Run now" on the `reply` automation in [Automations](https://box.example/automations).'])
+    f.world.cards = [forIssue(1)]
+    f.reacted.length = 0
+    assert.deepEqual(await f.look(61), [])
+    assert.deepEqual([f.reacted, f.posted.length, (await f.owed()).length], [[], 1, 2], 'its session has it, and reacts')
+  } finally {
+    await f.done()
+  }
+})
+
+test("a new issue's 👀 that no session of the check's follows: an agent that answered it, started by hand, gets it its 🚀; a maintainer who took it, or its closing, takes the 👀 back; a call in it starts its session (#3469)", async () => {
+  const cases: [string, (f: Awaited<ReturnType<typeof waitingIssue>>) => void, string[], number][] = [
+    ['answered', f => void f.world.comments.push(f.said('a', 'brillout-agent', 'Fixed in #2.\n\n<!-- openagent -->')), ['add ROCKET I_1', 'add ROCKET c1'], 0],
+    ['another maintainer', f => void f.world.comments.push(f.said('m', 'dani', 'I am on it.')), ['remove EYES I_1', 'remove EYES c1'], 0],
+    ['closed', f => void (f.world.state = 'CLOSED'), ['remove EYES I_1', 'remove EYES c1'], 0],
+    ['called', f => void f.world.comments.push(f.said('c', 'brillout', '/agent fix it')), [], 2],
+  ]
+  for (const [name, change, reacted, owed] of cases) {
+    const f = await waitingIssue()
+    try {
+      await f.look(0)
+      f.reacted.length = 0
+      change(f)
+      assert.deepEqual(await f.look(1), [], name)
+      await f.look(7)
+      assert.deepEqual([f.reacted, f.posted.length, (await f.owed()).length], [reacted, 0, owed], name)
+    } finally {
+      await f.done()
+    }
+  }
 })

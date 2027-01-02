@@ -457,12 +457,12 @@ test('the checks in order: not an automation of its coding agent, check failed, 
 
   const limit = limiting()
   const capped = deps({ inFlightCards: [running('2026-09-16T13-00-00-000Z', 'work-queue')], limit: limit.limit })
-  assert.deepEqual((await tick(capped.deps)).decisions, [{ automation: 'work-queue', outcome: 'cap reached (1 in flight: 2026-09-16T13-00-00-000Z on other-box)' }])
+  assert.deepEqual((await tick(capped.deps)).decisions, [{ automation: 'work-queue', outcome: 'cap reached (1 in flight: 2026-09-16T13-00-00-000Z on other-box)', held: 'busy' }])
   assert.deepEqual(limit.asked, [], 'the limit is asked only when everything else says start')
   assert.deepEqual(capped.seen.markers, [])
 
   const spent = deps(limiting(() => PAST))
-  assert.deepEqual((await tick(spent.deps)).decisions, [{ automation: 'work-queue', outcome: `usage limit: ${PAST.reason}` }])
+  assert.deepEqual((await tick(spent.deps)).decisions, [{ automation: 'work-queue', outcome: `usage limit: ${PAST.reason}`, held: 'usage-limit' }])
   assert.deepEqual(spent.seen.spawned, [])
 })
 
@@ -475,8 +475,8 @@ test('a coding agent that cannot start starts nothing: said once per tick, befor
     limit: limit.limit,
   })
   assert.deepEqual((await tick(d)).decisions, [
-    { automation: 'a', outcome: 'not ready: `claude` is not signed in. Run `claude auth login`, then start again.' },
-    { automation: 'b', outcome: 'not ready: `claude` is not signed in. Run `claude auth login`, then start again.' },
+    { automation: 'a', outcome: 'not ready: `claude` is not signed in. Run `claude auth login`, then start again.', held: 'not-ready' },
+    { automation: 'b', outcome: 'not ready: `claude` is not signed in. Run `claude auth login`, then start again.', held: 'not-ready' },
   ])
   assert.equal(reads, 1)
   assert.deepEqual(limit.asked, [])
@@ -505,7 +505,7 @@ test("a marker that lands past the cap is withdrawn: the first `cap` ids in time
   const record = await tick(d)
   assert.deepEqual(seen.withdrawn, ['2026-09-16T14-01-00-000Z'])
   assert.deepEqual(seen.spawned, [])
-  assert.deepEqual(record.decisions, [{ automation: 'work-queue', outcome: 'cap reached (1 in flight: 2026-09-16T14-00-59-000Z on other-box)' }])
+  assert.deepEqual(record.decisions, [{ automation: 'work-queue', outcome: 'cap reached (1 in flight: 2026-09-16T14-00-59-000Z on other-box)', held: 'busy' }])
 })
 
 test('with a cap of two, the marker within the cap keeps its place even when a later one lands too', async () => {
@@ -529,7 +529,7 @@ test("this computer's number of agents at once stands in for the skill's, agains
   assert.equal(more.seen.spawned.length, 1)
   // Two in flight: this computer's number is reached.
   const full = deps({ inFlightCards: [one, running('2026-09-16T13-30-00-000Z', 'work-queue', 'third-box')], stateOver: { switches: { 'work-queue': ON }, agents: { 'work-queue': 2 } } })
-  assert.deepEqual((await tick(full.deps)).decisions, [{ automation: 'work-queue', outcome: 'cap reached (2 in flight: 2026-09-16T13-00-00-000Z on other-box, 2026-09-16T13-30-00-000Z on third-box)' }])
+  assert.deepEqual((await tick(full.deps)).decisions, [{ automation: 'work-queue', outcome: 'cap reached (2 in flight: 2026-09-16T13-00-00-000Z on other-box, 2026-09-16T13-30-00-000Z on third-box)', held: 'busy' }])
 
   // The skill allows two; this computer's person says one: with one in flight anywhere, nothing starts here.
   const fewer = deps({ automations: [automation('work-queue', { when: 'npx queue', cap: 2 })], inFlightCards: [one], stateOver: { switches: { 'work-queue': ON }, agents: { 'work-queue': 1 } } })
@@ -1331,6 +1331,17 @@ test("a person's direct instruction is not asked of the limit, a session's or a 
   // With every account at its own limit, no session can go on: that holds a direct instruction too.
   const none = deps({ ...over, accounts: async () => [limited] })
   assert.ok((await tick(none.deps)).decisions.every(x => x.outcome.endsWith('usage limit: Rom is at its limit (Rom free again in 1 h)')))
+})
+
+test('what an automation with each holds back is told by what it is and what holds it, in a word with no account named, so a plugin can act on it (#3469)', async () => {
+  const check = async () => ({ ok: true, stdout: JSON.stringify([{ session: 'red', text: 'A check failed.' }, { for: 'https://x/issues/2', text: 'A new issue.' }]), stderr: '' })
+  const over = { automations: [replyAutomation({ cap: 2 })], check, ...records(ended('red')) }
+  const held = async (more: Parameters<typeof deps>[0]) => (await tick(deps({ ...over, ...more }).deps)).decisions.map(({ item, held }) => [item, held])
+  const both = (by: string) => [['red', by], ['https://x/issues/2', by]]
+  assert.deepEqual(await held({ limit: limiting(() => PAST).limit }), both('usage-limit'))
+  assert.deepEqual(await held({ accounts: async () => [{ name: 'Rom', limitedUntil: NOW.getTime() + 60 * 60_000 }] }), both('account-limit'))
+  assert.deepEqual(await held({ ready: async () => ({ problems: ['Claude Code is signed out.'], warnings: [] }) }), both('not-ready'))
+  assert.deepEqual(await held({ automations: [replyAutomation({ cap: 1 })] }), [[undefined, undefined], ['https://x/issues/2', 'busy']], 'the first went on')
 })
 
 test('with the person\'s own login alone no session is told an account; one at its limit starts nothing', async () => {
