@@ -257,7 +257,7 @@ async function start(deps: TickDeps, automation: Automation, { now, found }: Ask
     const start = await deps.atStart(skillFile(automation, skillsDirFor(automation, agent)))
     if (!start.there) return { outcome: `not on ${start.ref}${start.reached ? '' : ' as this clone last saw it'}: a session's copy starts from ${start.ref}, and the automation's skill is not there` }
   }
-  const may = await mayStart(deps, agent, model, held, byHand, account, caller)
+  const may = await mayStart(deps, agent, model, held, { byHand, only: account, caller, direct: item?.start.direct })
   if ('reason' in may) return { outcome: may.reason }
   // So may a person's switch: the check and the readings take seconds, and an automation switched off or removed meanwhile starts nothing.
   if (!byHand && !(await deps.stillOn(automation.name))) return { outcome: 'switched off on this computer' }
@@ -318,7 +318,8 @@ async function start(deps: TickDeps, automation: Automation, { now, found }: Ask
  * Each item an automation's check printed, one line each: the sessions it names resumed first, then a session
  * started for each new thing it names. A session goes on with the coding agent, model and publish
  * level its record names, so readiness and the usage limit are asked per session, for its own agent and
- * model; one that cannot go now says why, and its check names it again at a later tick. Only this
+ * model, the limit not for a person's direct instruction; one that cannot go now says why, and its check
+ * names it again at a later tick. Only this
  * computer's sessions, and none still running. The cap counts the automation's sessions in flight, those resumed
  * in this tick with them: their records say running only once their own process wrote them.
  */
@@ -330,8 +331,8 @@ async function eachNamed(deps: TickDeps, automation: Automation, asked: Asked, h
   const running = (await deps.inFlight(automation.name)).map(describe)
   const resumed: string[] = []
   const decided: Decided[] = []
-  for (const { session, text, by } of named.resumes) {
-    const why = await whyNot(session)
+  for (const { session, text, by, direct } of named.resumes) {
+    const why = await whyNot(session, direct)
     if (typeof why === 'string') {
       decided.push({ outcome: `session ${session} not resumed: ${why}` })
       continue
@@ -352,7 +353,7 @@ async function eachNamed(deps: TickDeps, automation: Automation, asked: Asked, h
   return decided
 
   /** Why the session cannot be resumed now, or the account it goes on with. */
-  async function whyNot(session: string): Promise<string | { account?: string }> {
+  async function whyNot(session: string, direct: true | undefined): Promise<string | { account?: string }> {
     const card = await deps.findSession(session)
     if (!card) return 'the session was not found'
     const mark = runnerMark(card)
@@ -365,7 +366,7 @@ async function eachNamed(deps: TickDeps, automation: Automation, asked: Asked, h
     if (running.length >= cap) return capReached(running)
     // The session goes on for the person its record names, in their role now, whoever's words wake it: on their accounts.
     const person = mark.startedFor && ((await deps.roleNow?.(mark.startedFor)) ?? mark.startedFor)
-    const may = await mayStart(deps, agent, card.model, held, byHand, undefined, person, mark.profile)
+    const may = await mayStart(deps, agent, card.model, held, { byHand, caller: person, profile: mark.profile, direct })
     if ('reason' in may) return may.reason
     if (!byHand && !(await deps.stillOn(automation.name))) return 'switched off on this computer'
     if (byHand?.late()) return lateOutcome()
@@ -375,13 +376,15 @@ async function eachNamed(deps: TickDeps, automation: Automation, asked: Asked, h
 
 /**
  * Whether a session on `agent` and `model` may go now: the agent can start, and, but for a session a
- * person asked for, an account is not at its limit, the modules that limit unattended work let it
+ * person asked for by hand, an account is not at its limit, the plugins that limit automations let it
  * go, and the scheduler was not stopped. The reason when not; else the account the session goes on,
- * where one is picked for it. `only` is the account a person picked for the automation: that account
+ * where one is picked for it. A `direct` instruction is a person's own, so those plugins are not asked
+ * (#3468: a comment to an agent waited two hours for them).
+ * `only` is the account a person picked for the automation: that account
  * alone, and one this computer no longer has starts nothing, rather than another account the
  * person did not pick. `profile` is the agent profile the session is on, Default when unsaid.
  */
-async function mayStart(deps: TickDeps, agent: AgentName, model: string | undefined, held: Readings, byHand?: { late: () => boolean }, only?: string, caller?: TeamCaller, profile?: string): Promise<{ reason: string } | { account?: string }> {
+async function mayStart(deps: TickDeps, agent: AgentName, model: string | undefined, held: Readings, { byHand, only, caller, profile, direct }: { byHand?: { late: () => boolean } | undefined; only?: string | undefined; caller?: TeamCaller | undefined; profile?: string | undefined; direct?: true | undefined }): Promise<{ reason: string } | { account?: string }> {
   // Read once per tick for each person and agent profile, and only now: it spawns the agent's CLI.
   const readiness = (held.readiness[JSON.stringify([agent, caller?.login.toLowerCase() ?? null, profile ?? null])] ??= await deps.ready(agent, { caller, profile }))
   if (readiness.problems.length > 0) return { reason: `not ready: ${readiness.problems.join(' ')}` }
@@ -393,7 +396,7 @@ async function mayStart(deps: TickDeps, agent: AgentName, model: string | undefi
   if (only !== undefined && accounts.length === 0 && all.length > 0) return { reason: `this computer has no ${AGENT_LABELS[agent]} account named ${only}: pick another with Edit` }
   const free = accounts.filter(a => !isLimited(a, now))
   if (accounts.length > 0 && free.length === 0) return { reason: `usage limit: ${accounts.length === 1 ? `${accounts[0]!.name} is` : `every ${AGENT_LABELS[agent]} account is`} at its limit (${accounts.map(a => `${a.name} ${a.refused !== undefined ? `refused, next try in` : 'free again in'} ${freesIn(a.limitedUntil!, now)}`).join('; ')})` }
-  const room = (await deps.limit?.({ agent, ...(model !== undefined ? { model } : {}), accounts: free, usage: account => usageOf(deps, held, agent, account), everyAccount: () => everyAccountOf(deps, held, caller), now })) ?? {}
+  const room = (direct ? undefined : await deps.limit?.({ agent, ...(model !== undefined ? { model } : {}), accounts: free, usage: account => usageOf(deps, held, agent, account), everyAccount: () => everyAccountOf(deps, held, caller), now })) ?? {}
   if ('reason' in room) return { reason: `automation limit: ${room.reason}` }
   // Several accounts, or an added one alone (a project's own one): the session is told which, the one a limit named, else the first free one, as a person's session takes it. The person's own login alone is named to no session.
   const several = accounts.length >= 2 || accounts[0]?.login !== undefined

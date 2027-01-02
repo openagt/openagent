@@ -1052,7 +1052,7 @@ test('an automation with each: a session named twice is resumed once with both i
   const odd = deps({ automations: [replyAutomation()], check: async () => ({ ok: true, stdout: '{"r1":"hello"}', stderr: '' }) })
   assert.deepEqual((await tick(odd.deps)).decisions.map(x => x.outcome), ['check printed no list of sessions: the check printed no list'])
   const half = deps({ automations: [replyAutomation()], check: async () => ({ ok: true, stdout: '[{"session":"r1"}]', stderr: '' }) })
-  assert.deepEqual((await tick(half.deps)).decisions.map(x => x.outcome), ['check printed no list of sessions: an item of the list is no { "session": "<id>", "text": "…" } and no { "for": "<what>", "text": "…" }, with "branch" and "gitAccount" (a username) only beside "for", "by" a username beside either, and "guest": true, or "agent": true with "person" (a username), beside "for" and "by"'])
+  assert.deepEqual((await tick(half.deps)).decisions.map(x => x.outcome), ['check printed no list of sessions: an item of the list is no { "session": "<id>", "text": "…" } and no { "for": "<what>", "text": "…" }, with "branch" and "gitAccount" (a username) only beside "for", "by" a username and "direct": true beside either, and "guest": true, or "agent": true with "person" (a username), beside "for" and "by"'])
   const quiet = deps({ automations: [replyAutomation()], check: async () => ({ ok: true, stdout: '[]', stderr: '' }) })
   assert.deepEqual((await tick(quiet.deps)).decisions.map(x => x.outcome), ['not due'])
 })
@@ -1315,6 +1315,22 @@ test('the limit is asked with the accounts not at their limit, in the order sess
   await tick(d)
   assert.deepEqual(limit.asked.map(({ usage: _usage, everyAccount: _every, ...asked }) => asked), [{ agent: 'claude-code', model: 'opus', accounts: [accounts[0], accounts[2]], now: NOW.getTime() }])
   assert.equal(seen.spawned[0]!.account, 'Lea')
+})
+
+test("a person's direct instruction is not asked of the limit, a session's or a new one's: it goes on the first account not at its limit, and what nobody told an agent waits (#3468)", async () => {
+  const items = [{ session: 'told', text: 'ok', direct: true }, { session: 'red', text: 'A check failed.' }, { for: 'https://x/issues/1', text: '/agent go', direct: true }, { for: 'https://x/issues/2', text: 'A new issue.' }]
+  const check = async () => ({ ok: true, stdout: JSON.stringify(items), stderr: '' })
+  const limit = limiting(() => PAST)
+  const over = { automations: [replyAutomation({ cap: 9 })], check, ...records(ended('told'), ended('red')), limit: limit.limit }
+  const limited = { name: 'Rom', limitedUntil: NOW.getTime() + 60 * 60_000 }
+  const { deps: d, seen } = deps({ ...over, accounts: async () => [limited, { name: 'Dani', login: 'd' }] })
+  assert.deepEqual((await tick(d)).decisions.map(x => x.outcome.replace(/^started .*/, 'started')), ['resumed told', `session red not resumed: automation limit: ${PAST.reason}`, 'started', `no session for https://x/issues/2: automation limit: ${PAST.reason}`])
+  assert.deepEqual([seen.resumed.map(r => r.account), seen.spawned.map(s => s.account)], [['Dani'], ['Dani']])
+  assert.equal(limit.asked.length, 2, 'asked of the other two alone')
+
+  // With every account at its own limit, no session can go on: that holds a direct instruction too.
+  const none = deps({ ...over, accounts: async () => [limited] })
+  assert.ok((await tick(none.deps)).decisions.every(x => x.outcome.endsWith('usage limit: Rom is at its limit (Rom free again in 1 h)')))
 })
 
 test('with the person\'s own login alone no session is told an account; one at its limit starts nothing', async () => {

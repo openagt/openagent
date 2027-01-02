@@ -38,8 +38,9 @@ import { owe, owedForPath, updateOwed } from './owed.js'
  *   the comment calls the agent: the reply look starts that session, as for a call in the issue's text.
  *
  * Each issue it tells gets 👀 as it is first told, as the account its session works as, so whoever opened
- * it sees at once that OpenAgent saw it, also while it waits for a session (the automation's cap is held, no
- * usage limit). It is told again at each look until then: this check's own 👀, kept in its cache, takes it
+ * it sees at once that OpenAgent saw it, also while it waits for a session: the automation's cap is held, or a limit on
+ * automations is reached, as opening an issue is no direct instruction to an agent, where a comment to one is (#3468).
+ * It is told again at each look until then: this check's own 👀, kept in its cache, takes it
  * from no session of this computer (#2829), another agent's does. Of several that wait, the oldest is told
  * first, and takes the next free session (#3090). The comments its opener wrote in it get
  * their 👀 with it, or at the first look after they were written (#2886). Its session owes the issue and

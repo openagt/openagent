@@ -996,9 +996,10 @@ export const discussionLine = (number: number): string =>
  * branch it works on, and the GitHub account it works as, on a computer shared by a team or when the
  * call named it, with the words; and whose words they are (`by`), when they are one person's: the
  * session's log says the scheduler went on with it, or started it, for them, and a new session is theirs,
- * as their guest when they are none of this OpenAgent's people (`guest`).
+ * as their guest when they are none of this OpenAgent's people (`guest`). `direct`: a comment or a review of a
+ * person is among it, which no limit on automations holds back (#3468); a red check, a conflict, a push or a merge alone is none.
  */
-export type Told = { session: string; text: string; by?: string } | { for: string; branch?: string; gitAccount?: string; text: string; by?: string; guest?: true }
+export type Told = { session: string; text: string; by?: string; direct?: true } | { for: string; branch?: string; gitAccount?: string; text: string; by?: string; guest?: true; direct?: true }
 
 /**
  * The same, and the words among it, by GitHub's ids, for their 👀 (a red check or a conflict is
@@ -2191,7 +2192,8 @@ export async function listReplies(
   }
   // What is told the scheduler gets its 👀 now, as it is seen: but words that have theirs, told before or written to a person.
   for (const answer of answers) await see(answer.seen, answer.as)
-  const told = answers.map(({ seen: _seen, named: _named, as: _as, keys: _keys, since: _since, hand: _hand, owed: _owed, wake: _wake, ...answer }): Told => answer)
+  // What a session owes is a person's words, new (`owed`) or still open from before (`wake`).
+  const told = answers.map(({ seen: _seen, named: _named, as: _as, keys: _keys, since: _since, hand: _hand, owed, wake, ...answer }): Told => ({ ...answer, ...(owed !== undefined || wake !== undefined ? { direct: true as const } : {}) }))
   const handed = answers.map(
     (a, i): Handed => ({
       ...('session' in a ? { session: a.session } : { for: a.for }),
