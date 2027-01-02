@@ -32,7 +32,7 @@ export function LimitRows({ name, accounts, unknown, limits, now, onChange }: { 
       </LimitRow>
       <LimitRow label={`${name}: stop at which speed`} limit={limits.speed} stops={SPEED} reached={reached.speed} onChange={speed => onChange({ speed })}>
         {pace && (
-          <span className={cn('flex items-center gap-2.5 text-xs font-medium', ADVICE_COLOR[pace.advice])}>
+          <span className={cn('flex items-center gap-2 text-xs font-medium', ADVICE_COLOR[pace.advice])}>
             <Speedometer advice={pace.advice} within={pace.within} className="h-7 w-10" />
             {ADVICE_WORDS[pace.advice]}
           </span>
@@ -48,8 +48,8 @@ function LimitRow<At>({ label, limit, stops, reached, onChange, children }: { la
   const change = (to: Partial<Limit<At>>): void => void confirm(onChange({ ...limit, ...to }))
   return (
     <div role="group" aria-label={label} className="grid grid-cols-[minmax(0,1fr)_4rem] items-center gap-x-4 gap-y-1 @[40rem]:grid-cols-[17.5rem_minmax(0,1fr)_4rem] @[40rem]:gap-x-6">
-      <div className="flex items-center gap-2.5 text-sm @max-[40rem]:col-span-2">
-        <label className={cn('flex cursor-pointer items-center gap-2.5 whitespace-nowrap', !limit.on && 'text-muted-foreground')}>
+      <div className="flex items-center gap-2 text-sm @max-[40rem]:col-span-2">
+        <label className={cn('flex cursor-pointer items-center gap-2 whitespace-nowrap', !limit.on && 'text-muted-foreground')}>
           <Checkbox checked={limit.on} disabled={down} onCheckedChange={on => change({ on: on === true })} />
           Stop at
         </label>

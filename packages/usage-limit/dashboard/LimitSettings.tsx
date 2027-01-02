@@ -129,7 +129,7 @@ function AgentGroup({ list, accounts, every, now, saved, onChange }: { list: Lis
             Limits for a single account
           </button>
           {open && (
-            <ul aria-label={`${name} accounts`} className="mt-2.5 flex flex-col divide-y divide-hairline border-t border-hairline">
+            <ul aria-label={`${name} accounts`} className="mt-2 flex flex-col divide-y divide-hairline border-t border-hairline">
               {single.map(({ account, limits }) => (
                 <li key={account.id} className="flex flex-col gap-2 py-3 last:pb-0">
                   <h4 className="text-sm font-medium" {...(account.sharedBy !== undefined ? { title: `${account.sharedBy}, shared with the team` } : {})}>
@@ -150,7 +150,7 @@ const upperFirst = (said: string): string => said.charAt(0).toUpperCase() + said
 
 function Group({ name, logos, status: { dot, words }, children }: { name: string; logos: readonly ComponentType<{ className?: string }>[]; status: Status; children: ReactNode }) {
   return (
-    <section aria-label={name} className="@container rounded-lg border border-hairline bg-card px-4 py-3.5">
+    <section aria-label={name} className="@container rounded-lg border border-hairline bg-card px-4 py-3">
       <div className="mb-3 flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
         <h3 className="flex items-center gap-2 text-sm font-semibold">
           {logos.map((Logo, at) => (
