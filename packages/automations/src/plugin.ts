@@ -3,6 +3,14 @@
 import type { Settings } from '@openagt/plugins'
 import type { AgentAccount, UsageWindow } from '@openagt/agent-driver'
 
+/** An account beside the ones a session may take: its coding agent, and how full it is now, read as {@link AutomationLimitArgs.usage} reads one. */
+export interface AutomationAccount {
+  /** `claude-code`, `codex`. */
+  agent: string
+  account: AgentAccount
+  usage(): Promise<readonly UsageWindow[] | undefined>
+}
+
 /** What an automation asks before it starts a session on its own: the session's coding agent and model, and the accounts it may take. */
 export interface AutomationLimitArgs {
   /** The project's folder. */
@@ -18,6 +26,11 @@ export interface AutomationLimitArgs {
    * read it now. A reading may take seconds, so ask only for the accounts you need.
    */
   usage(account: AgentAccount): Promise<readonly UsageWindow[] | undefined>
+  /**
+   * Every account the session's person may use, of every coding agent that keeps a list of them: the ones at
+   * a limit too, and the ones left out where a person picked one for the automation. For a limit on several together.
+   */
+  everyAccount(): Promise<readonly AutomationAccount[]>
   /** Epoch ms. */
   now: number
   /** OpenAgent's settings, where the plugin keeps its own. */

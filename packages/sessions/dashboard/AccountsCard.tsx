@@ -6,9 +6,8 @@ import { server, useAgentStates } from './reads.js'
 import { InstallAgent } from './setup.js'
 import { useReadingAgain } from './reading-again.js'
 import { accountWindows, keptOutWords, pickedFirst, timeUntil, type AccountWindow } from './accounts.js'
-import type { CountedAccount } from './advice.js'
+import { countedAccount, planOf, type CountedAccount } from '@openagt/util-ui-components/usage'
 import { paceWords } from './pace.js'
-import { planOf } from './plans.js'
 import { UsedTogether } from './UsedTogether.js'
 import { useAtWork } from './use-at-work.js'
 
@@ -151,27 +150,12 @@ const isSignedOut = (account: Account): boolean => account.signedOut === true &&
 /** Where the person pays for an account its agent refused over its plan or a payment: the billing page the refusal names. */
 const billingPage = (account: Account): string | undefined => account.refused?.match(/https:\/\/\S*billing[^\s.,)]*/)?.[0]
 
-/** How long an account's longest limit lasts, by its window; one of no other window counts in the week's advice. */
-const LASTS: Record<string, number> = { seven_day: 7 * 24 * 60 * 60_000, thirty_day: 30 * 24 * 60 * 60_000 }
-
 /** The accounts of `agent` as the week's advice counts them: signed in, not refused, and read. */
 function countedAccounts(agent: AgentId, accounts: readonly Account[], usage: readonly Usage[], now: number): CountedAccount[] {
   return accounts.flatMap(account => {
-    const windows = accountWindows(usage.find(each => each.name === account.name)?.windows ?? [])
-    const longest = windows.at(-1)
-    const lasts = longest && LASTS[longest.window]
-    const limited = isLimited(account, now)
-    if (lasts === undefined || isShut(account, now)) return []
-    const resets = [...(limited ? [account.limitedUntil!] : []), ...windows.flatMap(({ percent, resetsAt }) => (percent >= 100 && resetsAt !== undefined && resetsAt > now ? [resetsAt] : []))]
-    return [
-      {
-        capacity: planOf(agent, account.signedInAs?.plan).capacity,
-        percentUsed: longest!.percent,
-        lasts,
-        ...(longest!.resetsAt !== undefined ? { resetsAt: longest!.resetsAt } : {}),
-        ...(resets.length > 0 ? { outUntil: Math.max(...resets) } : {}),
-      },
-    ]
+    if (isSignedOut(account)) return []
+    const windows = usage.find(each => each.name === account.name)?.windows ?? []
+    return countedAccount(agent, { plan: account.signedInAs?.plan, windows, limitedUntil: account.limitedUntil, refused: account.refused }, now) ?? []
   })
 }
 

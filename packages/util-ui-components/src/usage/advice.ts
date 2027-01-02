@@ -6,6 +6,15 @@
 /** From using too much to using too little. */
 export type Advice = 'slow-down-a-lot' | 'slow-down-a-little' | 'on-pace' | 'use-a-bit-more' | 'use-more'
 
+/** The advice in words, as the speedometer says it. */
+export const ADVICE_WORDS: Readonly<Record<Advice, string>> = {
+  'slow-down-a-lot': 'Slow down a lot',
+  'slow-down-a-little': 'Slow down a little',
+  'on-pace': 'On pace',
+  'use-a-bit-more': 'Use a bit more',
+  'use-more': 'Use more',
+}
+
 /** An account as the forecast counts it, by its longest limit: its week, or its month. */
 export interface CountedAccount {
   /** How much its plan lets it use in a week, beside the other accounts' (`Plan.capacity`). */

@@ -807,6 +807,29 @@ test('the limit reads how full an account is, for the session\'s own coding agen
   assert.equal(read.length, 2, 'with no limit, nothing is read')
 })
 
+test("a limit can count every account of the session's person: another coding agent's too, the ones at a limit, and the ones a pick leaves out", async () => {
+  const limitedUntil = NOW.getTime() + 60 * 60_000
+  const lists: Record<string, AgentAccount[]> = { 'claude-code': [{ name: 'Rom' }, { name: 'Dani', login: 'd', limitedUntil }], codex: [{ name: 'Rom C' }] }
+  const read: string[] = []
+  const every: string[] = []
+  const { deps: d } = deps({
+    accounts: async agent => lists[agent] ?? [],
+    usage: async (agent, account) => (read.push(`${agent} ${account.name}`), undefined),
+    limit: async args => {
+      await args.usage(args.accounts[0]!)
+      for (const { agent, account, usage } of await args.everyAccount()) {
+        every.push(`${agent} ${account.name}`)
+        if (agent === 'claude-code') await usage()
+      }
+      return PAST
+    },
+    stateOver: { accounts: { 'work-queue': { agent: 'claude-code', account: 'Rom' } } },
+  })
+  await tick(d)
+  assert.deepEqual(every, ['claude-code Rom', 'claude-code Dani', 'codex Rom C'])
+  assert.deepEqual(read, ['claude-code Rom', 'claude-code Dani'], 'each is read once, and only when asked')
+})
+
 test('a session asked for by hand starts whatever the switch, the pace and the limit: the check still decides, and the session is handed what it printed', async () => {
   const paced = automation('update-tickets', { every: every('1h'), when: 'gh issue list' })
   // Switched off, started a minute ago, and past the line: a tick would start nothing.
@@ -1290,7 +1313,7 @@ test('the limit is asked with the accounts not at their limit, in the order sess
   const accounts: AgentAccount[] = [{ name: 'Rom' }, { name: 'Dani', login: 'd', limitedUntil: NOW.getTime() + 60 * 60_000 }, { name: 'Lea', login: 'l' }]
   const { deps: d, seen } = deps({ limit: limit.limit, accounts: async () => accounts })
   await tick(d)
-  assert.deepEqual(limit.asked.map(({ usage: _usage, ...asked }) => asked), [{ agent: 'claude-code', model: 'opus', accounts: [accounts[0], accounts[2]], now: NOW.getTime() }])
+  assert.deepEqual(limit.asked.map(({ usage: _usage, everyAccount: _every, ...asked }) => asked), [{ agent: 'claude-code', model: 'opus', accounts: [accounts[0], accounts[2]], now: NOW.getTime() }])
   assert.equal(seen.spawned[0]!.account, 'Lea')
 })
 

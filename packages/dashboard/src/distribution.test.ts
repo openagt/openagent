@@ -55,7 +55,7 @@ test("the distribution's modules load from its own install, and sessions gives C
   assert.equal(plugins.module('discover')?.plugin?.scope, 'person', 'so is discover')
   assert.equal(plugins.module('report-bug')?.plugin?.scope, 'person', 'so is report-bug')
   assert.equal(plugins.module('ui-renderer-mermaid')?.plugin?.scope, 'person', 'so is ui-renderer-mermaid')
-  assert.equal(plugins.module('usage-limit')?.plugin?.scope, 'computer', 'usage-limit is kept per computer: one line for every account of this computer')
+  assert.equal(plugins.module('usage-limit')?.plugin?.scope, 'computer', 'usage-limit is kept per computer: its limits are on the accounts of this computer')
   assert.equal(plugins.module('cleanup')?.plugin?.scope, 'computer', "cleanup is kept per computer: the disk is this computer's")
   assert.equal(plugins.module('computer-resources')?.plugin?.scope, 'computer', 'so is computer-resources')
   assert.equal(plugins.module('designs')?.plugin?.scope, 'project', 'designs is kept per project, as tickets is')

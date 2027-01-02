@@ -1,6 +1,6 @@
 {
   "name": "@openagt/usage-limit",
-  "description": "Beta: keeps part of each coding agent account's weekly usage for the sessions you start, by limiting automations.",
+  "description": "Beta: keeps usage of your coding agent accounts for the sessions you start, by limiting automations.",
   "license": "MIT",
   "repository": {
     "type": "git",
@@ -38,7 +38,8 @@
     "@openagt/automations": "workspace:*",
     "@openagt/plugins": "workspace:*",
     "@openagt/sessions": "workspace:*",
-    "@openagt/ui": "workspace:*"
+    "@openagt/ui": "workspace:*",
+    "@openagt/util-ui-components": "workspace:*"
   },
   "devDependencies": {
     "@openagt/local-data": "workspace:*",

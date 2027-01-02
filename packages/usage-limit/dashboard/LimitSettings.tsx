@@ -1,88 +1,61 @@
-import { useEffect, useRef, useState } from 'react'
-import { CodeWords, ACCOUNTS_SETTINGS, SavedMark, SettingsRowShapes, SettingsSection, Slot, cn, inPlace, useModuleHost, useOpenAgentDown, usePolled, useSaved } from '@openagt/ui/module'
-import { useCodingAgentAccounts } from '@openagt/sessions/parts'
-import { MAX_DAYS, daysOf, paceName, pointsOf } from '../src/line.js'
-import { AccountStandings } from './AccountStandings.js'
-import { readLine, saveLine } from './line.js'
+import { useState, type ComponentType, type ReactNode } from 'react'
+import { ChevronRight } from 'lucide-react'
+import { ACCOUNTS_SETTINGS, CodeWords, SettingsRowShapes, SettingsSection, Slot, cn, inPlace, useModuleHost, usePolled } from '@openagt/ui/module'
+import { useCodingAgentAccounts, type CodingAgentAccount } from '@openagt/sessions/parts'
+import type { CountedAccount } from '@openagt/util-ui-components/usage'
+import { isOn, limitsOn, reachedBy, roomOn, type LimitedAccount, type Limits, type List, type SavedLimits, type Scope } from '../src/limits.js'
+import { LimitRows } from './LimitRows.js'
+import { readLimits, saveLimits, type Saved } from './limits.js'
 
-// Settings › Usage limit (#3356): where automations stop on every account of this computer, as days
-// behind or ahead of an even pace, and under it where each account stands with the line there. One
-// line for the computer, whoever's account it is and whoever the session is for.
+// Settings › Usage limit (#3470): what automations stop at, for each coding agent's accounts together, for all of them
+// together, and, folded away, for a single one, each limit beside where the accounts are now. The limits are this
+// computer's, whoever's account it is and whoever the session is for.
 
-/** How long the line rests before it is saved: a drag is many changes. */
-const SAVE_DELAY_MS = 500
+const ABOUT = 'Beta. Automations stop when a ticked limit is reached. The sessions you start never do.'
 
-const ABOUT = 'Beta. Keeps usage for the sessions you start: automations start no new sessions on an account that is used faster than the pace below.'
+/** An account of the page as the limits look at it. */
+const limited = ({ id, name, counted, out }: CodingAgentAccount): LimitedAccount => ({ scope: id as Scope, name, counted, free: out === undefined })
+const countedIn = (accounts: readonly CodingAgentAccount[]): CountedAccount[] => accounts.flatMap(account => account.counted ?? [])
+
+type Change = (scope: Scope, limits: Partial<Limits>) => Promise<Saved>
+
+/** The limits as read, with the changes that no read has brought back yet, and what changes them. */
+function useLimits() {
+  const host = useModuleHost()
+  const read = usePolled<SavedLimits | undefined>(() => readLimits(host), undefined, 10_000, [host.package], { remember: `usage-limit:limits:${host.package}` })
+  const [changed, setChanged] = useState<SavedLimits>({})
+  const [error, setError] = useState<string>()
+  const change: Change = async (scope, limits) => {
+    setError(undefined)
+    setChanged(was => ({ ...was, [scope]: { ...was[scope], ...limits } }))
+    const answer = await saveLimits(host, scope, limits)
+    await read.reload().catch(() => {})
+    // But for one changed again meanwhile, whose own save is on its way.
+    setChanged(was => ({ ...was, [scope]: Object.fromEntries(Object.entries(was[scope] ?? {}).filter(([kind, limit]) => limits[kind as keyof Limits] !== limit)) }))
+    if (!answer.ok) setError(`Could not save the limit: ${answer.error}`)
+    return answer
+  }
+  const saved = read.value && Object.fromEntries([...new Set([...Object.keys(read.value), ...Object.keys(changed)])].map(scope => [scope, { ...read.value![scope], ...changed[scope] }]))
+  return { read, saved, change, error }
+}
 
 export function LimitSettings() {
   const host = useModuleHost()
-  const line = usePolled<number | undefined>(() => readLine(host), undefined, 10_000, [host.package], { remember: `usage-limit:settings:${host.package}` })
-  const { value: read, reload } = line
+  const { read, saved, change, error } = useLimits()
   const accounts = useCodingAgentAccounts()
-  const [error, setError] = useState<string | undefined>()
-  const down = useOpenAgentDown()
-  const { saved, confirm, reset } = useSaved()
-
-  // The line as moved, in days, kept until a read made after the save brings it back.
-  const [moved, setMoved] = useState<number | undefined>()
-  const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
-  // Saves go one at a time, so the last move is the one kept.
-  const queue = useRef<Promise<unknown>>(Promise.resolve())
-  useEffect(() => {
-    if (moved !== undefined && read !== undefined && daysOf(read) === moved) setMoved(undefined)
-  }, [read, moved])
-  // The last move, not saved yet: saved at once when the page is left before the line rested.
-  const waiting = useRef<(() => void) | undefined>(undefined)
-  useEffect(
-    () => () => {
-      clearTimeout(timer.current)
-      waiting.current?.()
-    },
-    [],
-  )
-  const days = moved ?? (read !== undefined ? daysOf(read) : undefined)
-  const move = (next: number): void => {
-    setMoved(next)
-    reset()
-    setError(undefined)
-    clearTimeout(timer.current)
-    waiting.current = () => {
-      waiting.current = undefined
-      const save = async () => {
-        const answer = await saveLine(host, pointsOf(next))
-        if (!answer.ok) {
-          setMoved(undefined)
-          setError(`Could not save the limit: ${answer.error}`)
-        }
-        await reload().catch(() => {})
-        return answer
-      }
-      queue.current = queue.current.then(() => confirm(save()))
-    }
-    timer.current = setTimeout(waiting.current, SAVE_DELAY_MS)
-  }
-
   return (
     <SettingsSection description={ABOUT}>
-      <Slot of={line} shape={<SettingsRowShapes rows={1} />}>
-        {() => days !== undefined && <PaceSlider days={days} saved={saved} disabled={down} onMove={move} />}
-      </Slot>
-      {line.failing && read === undefined && (
+      {read.failing && saved === undefined ? (
         <p role="alert" className="text-xs text-danger">
-          Could not read the limit.
+          Could not read the limits.
         </p>
-      )}
-      {error !== undefined && (
-        <p role="alert" className="text-xs text-danger">
-          <CodeWords text={error} />
-        </p>
-      )}
-      {days !== undefined && (
-        <Slot of={{ value: accounts, state: accounts ? 'fresh' : 'unknown' }} shape={<SettingsRowShapes rows={3} />}>
+      ) : (
+        <Slot of={{ value: saved && accounts, state: saved && accounts ? 'fresh' : 'unknown' }} shape={<SettingsRowShapes rows={3} />}>
           {accounts =>
             accounts &&
+            saved &&
             (accounts.accounts.length > 0 ? (
-              <AccountStandings accounts={accounts.accounts} now={accounts.now} offset={pointsOf(days)} />
+              <Groups {...accounts} saved={saved} onChange={change} />
             ) : (
               <p className="text-sm text-muted-foreground">
                 No coding agent account yet.{' '}
@@ -94,64 +67,103 @@ export function LimitSettings() {
           }
         </Slot>
       )}
+      {error !== undefined && (
+        <p role="alert" className="text-xs text-danger">
+          <CodeWords text={error} />
+        </p>
+      )}
     </SettingsSection>
   )
 }
 
-/** The whole days the track marks, an even pace in its middle. */
-const MARKS = Array.from({ length: 2 * Math.floor(MAX_DAYS) + 1 }, (_, at) => at - Math.floor(MAX_DAYS))
-
-/** The line as a slider in half days: where it is, in words, at the end of its label's row, and what its two ends and its middle are under it. */
-function PaceSlider({ days, saved, disabled, onMove }: { days: number; saved: boolean; disabled: boolean; onMove: (days: number) => void }) {
-  const said = paceName(days)
+function Groups({ accounts, now, saved, onChange }: { accounts: readonly CodingAgentAccount[]; now: number; saved: SavedLimits; onChange: Change }) {
+  const lists = (['claude', 'codex'] satisfies List[]).map(list => ({ list, accounts: accounts.filter(account => account.list === list) })).filter(({ accounts }) => accounts.length > 0)
+  const all = limitsOn('all', saved)
+  const counted = countedIn(accounts)
+  const reached = reachedBy(counted, all, now)
   return (
-    <div>
-      <div className="flex flex-wrap items-baseline justify-between gap-x-6">
-        <label htmlFor="usage-limit-pace" className="text-sm font-medium">
-          Automations’ pace
-        </label>
-        <span className="block text-sm font-medium first-letter:uppercase">{said}</span>
-      </div>
-      <p className="mt-0.5 text-xs text-faint-foreground">An even pace spreads an account’s weekly usage evenly over 7 days. The further behind it you set automations, the more usage is left for you.</p>
-      {/* A real `<input type="range">`, so it is draggable and keyboard-operable. A native thumb is held within its
-          input's box, so the input reaches half a thumb past the track at each end: the thumb's middle is on the marks. */}
-      <div className="relative mt-3 flex h-8 items-center max-md:h-11">
-        <div aria-hidden className="relative h-1.5 w-full rounded-full bg-foreground/10">
-          {MARKS.map(day => (
-            <span key={day} className={cn('absolute top-1/2 w-0.5 -translate-x-1/2 -translate-y-1/2', day === 0 ? 'h-3.5 rounded-full bg-foreground/50' : 'h-1.5 bg-foreground/20')} style={{ left: `${((day + MAX_DAYS) / (2 * MAX_DAYS)) * 100}%` }} />
-          ))}
-        </div>
-        <input
-          id="usage-limit-pace"
-          name="usage-limit-pace"
-          type="range"
-          min={-MAX_DAYS}
-          max={MAX_DAYS}
-          step={0.5}
-          value={days}
-          disabled={disabled}
-          aria-valuetext={said}
-          onChange={event => onMove(Number(event.target.value))}
-          className={cn(
-            'absolute inset-y-0 -left-1.75 h-full w-[calc(100%+--spacing(3.5))] cursor-grab appearance-none bg-transparent outline-none active:cursor-grabbing disabled:cursor-not-allowed disabled:opacity-50',
-            '[&::-webkit-slider-runnable-track]:bg-transparent',
-            '[&::-moz-range-track]:border-none [&::-moz-range-track]:bg-transparent',
-            '[&::-webkit-slider-thumb]:size-3.5 [&::-webkit-slider-thumb]:appearance-none [&::-webkit-slider-thumb]:rounded-full',
-            '[&::-webkit-slider-thumb]:border [&::-webkit-slider-thumb]:border-background [&::-webkit-slider-thumb]:bg-foreground [&::-webkit-slider-thumb]:shadow-sm',
-            '[&::-moz-range-thumb]:box-border [&::-moz-range-thumb]:size-3.5 [&::-moz-range-thumb]:rounded-full',
-            '[&::-moz-range-thumb]:border [&::-moz-range-thumb]:border-background [&::-moz-range-thumb]:bg-foreground [&::-moz-range-thumb]:shadow-sm',
-            'focus-visible:[&::-webkit-slider-thumb]:ring-2 focus-visible:[&::-webkit-slider-thumb]:ring-focus focus-visible:[&::-moz-range-thumb]:ring-2 focus-visible:[&::-moz-range-thumb]:ring-focus',
-          )}
-        />
-      </div>
-      <div className="relative">
-        <div aria-hidden className="flex justify-between text-xs text-muted-foreground">
-          <span>3½ days behind</span>
-          <span className="absolute left-1/2 -translate-x-1/2">Even pace</span>
-          <span>3½ days ahead</span>
-        </div>
-        {saved && <SavedMark under />}
-      </div>
+    <div className="flex flex-col gap-3">
+      {lists.map(({ list, accounts: its }) => (
+        <AgentGroup key={list} list={list} accounts={its} every={accounts} now={now} saved={saved} onChange={onChange} />
+      ))}
+      {/* Of one coding agent alone, all the accounts are its own. */}
+      {(lists.length > 1 || isOn(all)) && (
+        <Group name="All accounts together" logos={lists.map(({ accounts }) => accounts[0]!.Logo)} status={!isOn(all) ? NO_LIMIT : counted.length === 0 ? UNKNOWN : reached.left || reached.speed ? STOPPED : { dot: 'bg-success', words: 'Automations can use them' }}>
+          <LimitRows name="All accounts together" accounts={counted} unknown={UNKNOWN.words} limits={all} now={now} onChange={limits => onChange('all', limits)} />
+        </Group>
+      )}
     </div>
+  )
+}
+
+/** What automations do about some accounts now. */
+interface Status {
+  dot: string
+  words: string
+}
+const NO_LIMIT: Status = { dot: 'bg-foreground/25', words: 'No limit' }
+const UNKNOWN: Status = { dot: 'bg-foreground/25', words: 'Usage unknown' }
+const STOPPED: Status = { dot: 'bg-warning', words: 'Automations stopped' }
+
+function AgentGroup({ list, accounts, every, now, saved, onChange }: { list: List; accounts: readonly CodingAgentAccount[]; every: readonly CodingAgentAccount[]; now: number; saved: SavedLimits; onChange: Change }) {
+  const { agent: name, Logo } = accounts[0]!
+  const limits = limitsOn(list, saved)
+  const single = accounts.map(account => ({ account, limits: limitsOn(account.id as Scope, saved) }))
+  const singleOn = single.some(({ limits }) => isOn(limits))
+  const [open, setOpen] = useState(singleOn)
+  const room = roomOn({ list, name, accounts: accounts.map(limited), every: every.map(limited), saved, now })
+  const counted = countedIn(accounts)
+  const status = ((): Status => {
+    if (accounts.every(({ out }) => out !== undefined)) return { dot: 'bg-foreground/25', words: 'No account can be used now' }
+    if ('reason' in room) return room.stoppedBy === 'all' ? { ...STOPPED, words: 'Automations stopped by the limit on all accounts' } : counted.length === 0 ? UNKNOWN : STOPPED
+    return isOn(limits) || singleOn || isOn(limitsOn('all', saved)) ? { dot: 'bg-success', words: 'Automations can use it' } : NO_LIMIT
+  })()
+  return (
+    <Group name={name} logos={[Logo]} status={status}>
+      <LimitRows name={name} accounts={counted} unknown={UNKNOWN.words} limits={limits} now={now} onChange={limits => onChange(list, limits)} />
+      {/* Of one account alone, its coding agent's limits are its own. */}
+      {(accounts.length > 1 || singleOn) && (
+        <>
+          <button type="button" aria-expanded={open} onClick={() => setOpen(!open)} className="focus-ring mt-2 flex cursor-pointer items-center gap-1 self-start rounded-sm text-xs text-muted-foreground hover:text-foreground">
+            <ChevronRight aria-hidden className={cn('size-3.5 transition-transform', open && 'rotate-90')} />
+            Limits for a single account
+          </button>
+          {open && (
+            <ul aria-label={`${name} accounts`} className="mt-2 flex flex-col divide-y divide-hairline border-t border-hairline">
+              {single.map(({ account, limits }) => (
+                <li key={account.id} className="flex flex-col gap-2 py-3 last:pb-0">
+                  <h4 className="text-sm font-medium" {...(account.sharedBy !== undefined ? { title: `${account.sharedBy}, shared with the team` } : {})}>
+                    {account.name}
+                  </h4>
+                  <LimitRows name={`${name}, ${account.name}`} accounts={countedIn([account])} unknown={account.out !== undefined ? upperFirst(account.out) : UNKNOWN.words} limits={limits} now={now} onChange={limits => onChange(account.id as Scope, limits)} />
+                </li>
+              ))}
+            </ul>
+          )}
+        </>
+      )}
+    </Group>
+  )
+}
+
+const upperFirst = (said: string): string => said.charAt(0).toUpperCase() + said.slice(1)
+
+function Group({ name, logos, status: { dot, words }, children }: { name: string; logos: readonly ComponentType<{ className?: string }>[]; status: Status; children: ReactNode }) {
+  return (
+    <section aria-label={name} className="@container rounded-lg border border-hairline bg-card px-4 py-3">
+      <div className="mb-3 flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
+        <h3 className="flex items-center gap-2 text-sm font-semibold">
+          {logos.map((Logo, at) => (
+            <Logo key={at} className="size-4 shrink-0" />
+          ))}
+          {name}
+        </h3>
+        <p className="flex items-center gap-2 text-xs">
+          <span aria-hidden className={cn('size-1.5 shrink-0 rounded-full', dot)} />
+          {words}
+        </p>
+      </div>
+      <div className="flex flex-col">{children}</div>
+    </section>
   )
 }
