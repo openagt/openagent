@@ -6,14 +6,21 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { test } from 'node:test'
 import type { SessionCard } from '@openagt/sessions'
-import { ISSUES_READ_EVERY_MS, issuesArgs, listNewIssues, listSessionsOnIssues, newIssues, sessionsOnIssues, writesArgs } from './issues.js'
+import { ISSUES_READ_EVERY_MS, listNewThreads as listNewThreadsOf, listSessionsOnIssues, newThreads as newThreadsOf, newThreadsArgs, sessionsOnIssues, writesArgs } from './issues.js'
 import { readOwed } from './owed.js'
+import { seenArgs } from './replies.js'
+import type { AutoReply } from './auto-reply.js'
 
 // The new issues an agent answers (#2588): opened since the automation was switched on, and none that a
 // session, an agent or a maintainer has already taken.
 
 const SINCE = '2026-12-08T16:00:00Z'
 const LATER = '2026-12-08T16:05:00Z'
+
+/** As in a repo where auto reply is on, since before all of these. */
+const listNewThreads: typeof listNewThreadsOf = (repo, settings, deps) => listNewThreadsOf(repo, settings, { autoReply: async () => ({ on: '2026-12-01T00:00:00Z' }), lastDiscussion: async () => undefined, ...deps })
+const newThreads = (output: unknown, cards: readonly SessionCard[], since: string, ...rest: Parameters<typeof newThreadsOf> extends [unknown, unknown, unknown, ...infer Rest] ? Rest : never) =>
+  newThreadsOf(output, cards, { issues: Date.parse(since), agentIssues: Date.parse(since), discussions: Date.parse(since) }, ...rest)
 
 /** An issue as GitHub answers it: opened after the automation was switched on by a collaborator, who can write to the project, nothing on it, unless said. */
 const issue = (number: number, over: Record<string, unknown> = {}): Record<string, unknown> => ({ number, title: `Issue ${number}`, url: `https://github.com/o/r/issues/${number}`, createdAt: LATER, body: 'It breaks.', author: { login: 'dani' }, authorAssociation: 'COLLABORATOR', comments: { nodes: [] }, ...over })
@@ -23,7 +30,7 @@ const forIssue = (number: number): SessionCard => ({ id: `r${number}`, startedAt
 const numbers = (found: { for: string }[]): number[] => found.map(item => Number(item.for.split('/').at(-1)))
 
 test("a new issue is told as what its session is for, with who opened it; only someone who can write to the project starts a session: an outsider's issue starts nothing", () => {
-  assert.deepEqual(newIssues(answer([issue(9), issue(10, { author: { login: 'rom' }, authorAssociation: 'OWNER', title: 'Dark mode' }), issue(11, { author: null }), issue(12, { author: { login: 'eve' }, authorAssociation: 'NONE' }), issue(13, { authorAssociation: 'CONTRIBUTOR' })]), [], SINCE), [
+  assert.deepEqual(newThreads(answer([issue(9), issue(10, { author: { login: 'rom' }, authorAssociation: 'OWNER', title: 'Dark mode' }), issue(11, { author: null }), issue(12, { author: { login: 'eve' }, authorAssociation: 'NONE' }), issue(13, { authorAssociation: 'CONTRIBUTOR' })]), [], SINCE), [
     { for: 'https://github.com/o/r/issues/9', text: 'A new issue: #9, "Issue 9" (https://github.com/o/r/issues/9), opened by @dani, who can write to the project.', by: 'dani', comments: [] },
     { for: 'https://github.com/o/r/issues/10', text: 'A new issue: #10, "Dark mode" (https://github.com/o/r/issues/10), opened by @rom, who can write to the project.', by: 'rom', comments: [] },
     { for: 'https://github.com/o/r/issues/11', text: 'A new issue: #11, "Issue 11" (https://github.com/o/r/issues/11), opened by someone, who can write to the project.', comments: [] },
@@ -50,7 +57,7 @@ test("left out: opened before the automation was switched on, one a session is f
     // Someone else's comment takes nothing.
     issue(13, { comments: { nodes: [comment('eve', 'Same here.')] } }),
   ]
-  const found = newIssues(answer(issues), [forIssue(3)], SINCE, ['octo-agent'])
+  const found = newThreads(answer(issues), [forIssue(3)], SINCE, ['octo-agent'])
   assert.deepEqual(numbers(found), [1, 6, 14, 7, 13])
   assert.deepEqual(found.find(one => one.for.endsWith('/7'))?.text, 'A new issue: #7, "Issue 7" (https://github.com/o/r/issues/7), opened by @octo-agent, one of OpenAgent\'s accounts, which can write to the project.')
 })
@@ -64,7 +71,7 @@ test("whoever opened an issue adding to it in a comment takes nothing: it is ans
     rom(4, comment('rom', 'Over to you, @octo-agent.', 'MEMBER')),
     rom(5, comment('rom', 'More details.', 'MEMBER'), comment('eve', 'Same here.')),
   ]
-  assert.deepEqual(numbers(newIssues(answer(issues), [], SINCE, ['octo-agent'])), [1, 5])
+  assert.deepEqual(numbers(newThreads(answer(issues), [], SINCE, ['octo-agent'])), [1, 5])
 })
 
 test("a maintainer's @ of a person's own account calls nobody, even when OpenAgent is signed in to GitHub as them: the issue is answered; one with an agent account's 👀 was taken by an agent elsewhere (#2665), one with anyone else's was not (#3323)", () => {
@@ -79,7 +86,7 @@ test("a maintainer's @ of a person's own account calls nobody, even when OpenAge
     issue(5, eyes('suleimansh')),
     issue(6, eyes('eve', 'nitedani-agent')),
   ]
-  assert.deepEqual(numbers(newIssues(answer(issues), [], SINCE, ['suleimansh', 'suleimansh-agent'], ['SuleimanSh'])), [1, 4, 5])
+  assert.deepEqual(numbers(newThreads(answer(issues), [], SINCE, ['suleimansh', 'suleimansh-agent'], ['SuleimanSh'])), [1, 4, 5])
 })
 
 test("a report posted from the dashboard as an agent's account for a person is that person's issue (#2973): their comments are more of it, their 👀 takes nothing; one with no reporter, or naming an agent, is the agent's own (#3093)", () => {
@@ -96,7 +103,7 @@ test("a report posted from the dashboard as an agent's account for a person is t
     reported(6, by, { comments: { nodes: [comment('suleimansh', 'It is on the Safe page.', 'OWNER')] }, reactions: { nodes: [{ user: { login: 'suleimansh' } }] } }),
     reported(7, by, { comments: { nodes: [comment('rom', 'Known, see #3.', 'MEMBER')] } }),
   ]
-  const found = newIssues(answer(issues), [], SINCE, ['suleimansh-agent', 'octo-agent'])
+  const found = newThreads(answer(issues), [], SINCE, ['suleimansh-agent', 'octo-agent'])
   // #4 names an agent with its @: a call, which the calls' look answers.
   assert.deepEqual(numbers(found), [1, 2, 3, 5, 6])
   assert.deepEqual([3, 5].map(n => found.find(one => one.for.endsWith(`/${n}`))?.by), ['suleimansh-agent', 'suleimansh-agent'])
@@ -109,13 +116,13 @@ test("a report posted from the dashboard as an agent's account for a person is t
   })
   assert.deepEqual(found.find(one => one.for.endsWith('/2'))?.by, 'eve')
   // A person who writes the line in their own issue opens it as themselves: it is theirs.
-  assert.deepEqual(newIssues(answer([issue(8, { body: by })]), [], SINCE, ['suleimansh-agent']).map(one => one.by), ['dani'])
+  assert.deepEqual(newThreads(answer([issue(8, { body: by })]), [], SINCE, ['suleimansh-agent']).map(one => one.by), ['dani'])
 })
 
 test("a report posted for a person starts a session, theirs, only when GitHub says they can write to the project; asked once a look for each (#2973)", async () => {
   const report = (number: number, login: string) => issue(number, { author: { login: 'suleimansh-agent' }, body: `_Reported by @${login}, from OpenAgent's dashboard._\n\nIt breaks.` })
   const asked: string[][] = []
-  const found = await listNewIssues('/repo', memorySettings(), {
+  const found = await listNewThreads('/repo', memorySettings(), {
     since: SINCE,
     gh: async args => {
       asked.push(args)
@@ -138,12 +145,12 @@ test("a report posted for a person starts a session, theirs, only when GitHub sa
 
 test('new issues that wait for a session are told oldest first, though GitHub lists the newest first: the next free session takes the one that waited longest (#3090)', () => {
   const listed = [issue(3, { createdAt: '2026-12-08T16:20:00Z' }), issue(2, { createdAt: '2026-12-08T16:10:00Z' }), issue(1)]
-  assert.deepEqual(numbers(newIssues(answer(listed), [forIssue(1)], SINCE)), [2, 3])
+  assert.deepEqual(numbers(newThreads(answer(listed), [forIssue(1)], SINCE)), [2, 3])
 })
 
-test('listNewIssues asks whether an issue changed, then reads the issues opened last, newest first, in one gh call from the project, and the sessions of its records', async () => {
+test('listNewThreads asks whether an issue changed, then reads the issues opened last, newest first, in one gh call from the project, and the sessions of its records', async () => {
   const asked: { args: string[]; cwd: string }[] = []
-  const found = await listNewIssues('/repo', memorySettings(), {
+  const found = await listNewThreads('/repo', memorySettings(), {
     since: SINCE,
     gh: async (args, cwd) => (asked.push({ args, cwd }), args[1] === 'graphql' ? JSON.stringify(answer([issue(2), issue(1)])) : 'HTTP/2.0 200 OK\n\n[]'),
     sessions: async () => [forIssue(1)],
@@ -154,8 +161,8 @@ test('listNewIssues asks whether an issue changed, then reads the issues opened 
   assert.deepEqual(numbers(found), [2])
   assert.deepEqual(asked.map(one => one.cwd), ['/repo', '/repo'])
   assert.deepEqual(asked[0]!.args, ['api', '--include', 'repos/{owner}/{repo}/issues?state=all&sort=updated&direction=desc&per_page=1'])
-  assert.deepEqual(asked[1]!.args, issuesArgs())
-  assert.match(issuesArgs().at(-1)!, /issues\(states: OPEN, first: 20, orderBy: \{ field: CREATED_AT, direction: DESC \}\)/)
+  assert.deepEqual(asked[1]!.args, newThreadsArgs())
+  assert.match(newThreadsArgs().at(-1)!, /issues\(states: OPEN, first: 20, orderBy: \{ field: CREATED_AT, direction: DESC \}\)/)
 })
 
 test('when no issue changed since a read that found no new issue, a look reads nothing, but every five minutes, for a 👀 an agent elsewhere put; one that found one reads again at the next look, until none is left', async () => {
@@ -170,7 +177,7 @@ test('when no issue changed since a read that found no new issue, a look reads n
       return 'HTTP/2.0 200 OK\nEtag: W/"e1"\n\n[]'
     }
     let now = 1_000_000
-    const look = () => listNewIssues(dir, memorySettings(), { since: SINCE, gh, sessions: async () => [], agents: () => [], people: async () => [], calledAs: async () => undefined, now: () => now, cache: join(dir, 'issues.json') })
+    const look = () => listNewThreads(dir, memorySettings(), { since: SINCE, gh, sessions: async () => [], agents: () => [], people: async () => [], calledAs: async () => undefined, now: () => now, cache: join(dir, 'issues.json') })
     assert.deepEqual(numbers(await look()), [1])
     // Its session not started yet (the automation's cap is held): read again, though nothing changed, as an agent elsewhere may take it.
     changed = false
@@ -214,7 +221,7 @@ test("a new issue gets 👀 as it is first told, as its session's account, and i
     }
     const gh = async (args: string[]) => (args[1] === 'graphql' ? JSON.stringify(answer(open)) : 'HTTP/2.0 200 OK\n\n[]')
     const look = () =>
-      listNewIssues(dir, memorySettings(), { since: SINCE, gh, actAs, sessions: async () => cards, agents: () => ['brillout-agent'], people: async () => ['brillout'], runsAs: () => runsAs, calledAs: async opener => (opener === 'brillout' ? 'brillout-agent' : undefined), cache: join(dir, 'issues.json') })
+      listNewThreads(dir, memorySettings(), { since: SINCE, gh, actAs, sessions: async () => cards, agents: () => ['brillout-agent'], people: async () => ['brillout'], runsAs: () => runsAs, calledAs: async opener => (opener === 'brillout' ? 'brillout-agent' : undefined), cache: join(dir, 'issues.json') })
     assert.deepEqual(numbers(await look()), [2, 1])
     assert.deepEqual(put, ['brillout-agent repos/o/r/issues/2/reactions -f content=eyes', 'sessions repos/o/r/issues/1/reactions -f content=eyes'])
     // Both wait for a session (the automation's cap is held), the check's 👀 on them, whatever account sessions use by then; a third, with an
@@ -251,7 +258,7 @@ test("whoever opened an issue adding to it in comments gets 👀 on each, with t
     const actAs = async (login: string | undefined) => async (args: string[]) => (put.push(`${login ?? 'sessions'} ${args[1] === 'graphql' ? [...args.at(-1)!.matchAll(/subjectId: "(\w+)", content: (\w+)/g)].map(m => `${m[1]} ${m[2]}`).join(', ') : args.slice(5).join(' ')}`), '{}')
     const gh = async (args: string[]) => (args[1] === 'graphql' ? JSON.stringify(answer(open)) : 'HTTP/2.0 200 OK\n\n[]')
     const look = () =>
-      listNewIssues(dir, memorySettings(), { since: SINCE, gh, actAs, sessions: async () => [], agents: () => ['brillout-agent'], people: async () => ['brillout'], runsAs: () => 'octo-agent', calledAs: async () => 'brillout-agent', cache: join(dir, 'issues.json') })
+      listNewThreads(dir, memorySettings(), { since: SINCE, gh, actAs, sessions: async () => [], agents: () => ['brillout-agent'], people: async () => ['brillout'], runsAs: () => 'octo-agent', calledAs: async () => 'brillout-agent', cache: join(dir, 'issues.json') })
     assert.deepEqual(numbers(await look()), [1])
     assert.deepEqual(put, ['brillout-agent repos/o/r/issues/1/reactions -f content=eyes'])
     // Its session waits for a free one; meanwhile he adds two comments, and an outsider one.
@@ -280,7 +287,7 @@ test("a new issue's session owes it, as a call, and the comments its opener wrot
     let open = [issue(1, { id: 'I_1', title: 'Dark mode', author: { login: 'brillout' }, authorAssociation: 'MEMBER', comments: { nodes: [said('c1', 'It is\non Linux.')] } })]
     const gh = async (args: string[]) => (args[1] === 'graphql' ? JSON.stringify(answer(open)) : 'HTTP/2.0 200 OK\n\n[]')
     const owedFor = (thread: string, account?: string) => join(dir, `${thread.split('/').at(-1)}-${account ?? 'sessions'}.json`)
-    const look = () => listNewIssues(dir, memorySettings(), { since: SINCE, gh, actAs: async () => async () => '{}', sessions: async () => [], agents: () => ['brillout-agent'], people: async () => ['brillout', 'suleimansh'], runsAs: () => 'octo-agent', calledAs: async () => 'brillout-agent', cache: join(dir, 'issues.json'), owedFor, now: () => Date.parse(LATER) })
+    const look = () => listNewThreads(dir, memorySettings(), { since: SINCE, gh, actAs: async () => async () => '{}', sessions: async () => [], agents: () => ['brillout-agent'], people: async () => ['brillout', 'suleimansh'], runsAs: () => 'octo-agent', calledAs: async () => 'brillout-agent', cache: join(dir, 'issues.json'), owedFor, now: () => Date.parse(LATER) })
     const owed = async () => (await readOwed(owedFor(url, 'brillout-agent'))).map(({ url, said, id }) => ({ url, said, id }))
     // Its session is told each it owes by its address, as a call's is: #3080's, told the issue alone, put no 🚀 on its two comments (#3084).
     const head = `A new issue: #1, "Dark mode" (${url}), opened by @brillout, who can write to the project.`
@@ -303,7 +310,7 @@ test("where the check could not tell its own 👀 at the next look, with nowhere
   const dir = await mkdtemp(join(tmpdir(), 'issues-unseen-'))
   const asked: string[][] = []
   const gh = async (args: string[]) => (asked.push(args), args[1] === 'graphql' ? JSON.stringify(answer([issue(1)])) : 'HTTP/2.0 200 OK\n\n[]')
-  const look = (over: { runsAs: () => string | undefined; cache?: string }) => listNewIssues('/repo', memorySettings(), { since: SINCE, gh, sessions: async () => [], agents: () => [], people: async () => [], calledAs: async () => undefined, ...over })
+  const look = (over: { runsAs: () => string | undefined; cache?: string }) => listNewThreads('/repo', memorySettings(), { since: SINCE, gh, sessions: async () => [], agents: () => [], people: async () => [], calledAs: async () => undefined, ...over })
   try {
     assert.deepEqual(numbers(await look({ runsAs: () => 'octo-agent' })), [1])
     assert.deepEqual(numbers(await look({ runsAs: () => undefined, cache: join(dir, 'issues.json') })), [1])
@@ -328,7 +335,7 @@ test("whoever opened an issue is its session's caller, and the session theirs: a
     issue(5, { author: null }),
   ]
   const look = (as: (opener: string) => Promise<string | undefined>, people: string[]) =>
-    listNewIssues('/repo', memorySettings(), { since: SINCE, gh: async () => JSON.stringify(answer(issues)), sessions: async () => [], agents: () => [], people: async () => people, calledAs: as })
+    listNewThreads('/repo', memorySettings(), { since: SINCE, gh: async () => JSON.stringify(answer(issues)), sessions: async () => [], agents: () => [], people: async () => people, calledAs: as })
   const found = await look(calledAs, ['suleimansh', 'brillout', 'eve'])
   assert.deepEqual(
     found.map(({ text: _text, ...item }) => ({ ...item, for: Number(item.for.split('/').at(-1)) })),
@@ -362,7 +369,7 @@ test('a session started for an issue is assigned to it while it works, a new iss
 
 test("an issue an agent's account opened starts a session as that account, whoever's added it (#3093, #3199); nobody's when nobody is known; one of an account among the people is that person's", async () => {
   const look = async (adder: { person?: string } | undefined, people = ['brillout']) => {
-    const found = await listNewIssues('/repo', memorySettings(), {
+    const found = await listNewThreads('/repo', memorySettings(), {
       since: SINCE,
       gh: async args => (args[1] === 'graphql' ? JSON.stringify(answer([issue(1, { author: { login: 'Brillout-Agent' } })])) : 'HTTP/2.0 200 OK\n\n[]'),
       sessions: async () => [],
@@ -377,4 +384,63 @@ test("an issue an agent's account opened starts a session as that account, whoev
   assert.deepEqual(await look({}), [{ by: 'Brillout-Agent', agent: true, gitAccount: 'brillout-agent' }], "this computer's own person's")
   assert.deepEqual(await look(undefined), [{ gitAccount: 'brillout-agent' }], "the scheduler's own")
   assert.deepEqual(await look(undefined, ['brillout-agent']), [{ by: 'Brillout-Agent', gitAccount: 'brillout-agent' }])
+})
+
+test("auto reply starts a session for the issues people open, the ones agents open and the discussions, each only where it is on and its box ticked, and only for what was opened since (#3467)", async () => {
+  const T = { before: '2026-12-08T16:05:00Z', on: '2026-12-08T17:00:00Z', after: '2026-12-08T18:00:00Z', ticked: '2026-12-08T19:00:00Z', last: '2026-12-08T20:00:00Z' }
+  const discussion = (number: number, createdAt: string) => issue(number, { id: `D_${number}`, url: `https://github.com/o/r/discussions/${number}`, createdAt })
+  const output = {
+    data: {
+      repository: {
+        issues: { nodes: [issue(1, { createdAt: T.before }), issue(2, { createdAt: T.after }), issue(3, { createdAt: T.after, author: { login: 'octo-agent' } }), issue(4, { createdAt: T.last, author: { login: 'octo-agent' } }), issue(5, { createdAt: T.after, author: { login: 'Suleimansh' } })] },
+        discussions: { nodes: [discussion(6, T.before), discussion(7, T.after)] },
+      },
+    },
+  }
+  const asked: string[] = []
+  const started = async (autoReply: AutoReply) => {
+    const found = await listNewThreads('/repo', memorySettings(), { since: SINCE, gh: async args => (asked.push(args[1]!), JSON.stringify(output)), sessions: async () => [], agents: () => ['octo-agent', 'suleimansh'], people: async () => ['suleimansh'], calledAs: async () => undefined, adder: async () => undefined, runsAs: () => 'octo-agent', autoReply: async () => autoReply })
+    return numbers(found).sort()
+  }
+  assert.deepEqual(await started({}), [], 'off until a person switches it on')
+  const on = T.on
+  assert.deepEqual(asked, [], 'and GitHub is asked nothing')
+  assert.deepEqual(await started({ on }), [2, 3, 4, 5, 7], 'every box ticked at first, and what was opened before it was on starts nothing')
+  assert.deepEqual(await started({ on, boxes: { agentIssues: false } }), [2, 5, 7], "the issues agents open; one of an account that is a person's own is theirs")
+  assert.deepEqual(await started({ on, boxes: { issues: false, discussions: false } }), [3, 4])
+  assert.deepEqual(await started({ on, boxes: { agentIssues: T.ticked } }), [2, 4, 5, 7], 'ticked again, it counts from then on')
+  asked.length = 0
+  assert.deepEqual(await started({ on, boxes: { issues: false, agentIssues: false, discussions: false } }), [])
+  assert.deepEqual(asked, [])
+})
+
+test("a new discussion is told as a new issue is, and gets its 👀 by GitHub's id; it is found at once, as the reply look says which changed last (#3467)", async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'new-discussions-'))
+  try {
+    const url = 'https://github.com/o/r/discussions/7'
+    let last: string | undefined
+    let discussions: Record<string, unknown>[] = []
+    let reads = 0
+    const put: string[][] = []
+    const gh = async (args: string[]): Promise<string> => {
+      // No issue changed: GitHub says so to the ETag it gave.
+      if (args.includes('--include')) {
+        if (args.includes('If-None-Match: W/"e1"')) throw new Error('gh: HTTP 304')
+        return 'HTTP/2.0 200 OK\nEtag: W/"e1"\n\n[]'
+      }
+      reads++
+      return JSON.stringify({ data: { repository: { issues: { nodes: [] }, discussions: { nodes: discussions } } } })
+    }
+    const look = () =>
+      listNewThreads(dir, memorySettings(), { since: SINCE, gh, actAs: async () => async args => (put.push(args), '{}'), sessions: async () => [], agents: () => [], people: async () => [], calledAs: async () => undefined, runsAs: () => 'octo-agent', cache: join(dir, 'issues.json'), owedFor: () => join(dir, 'owed.json'), now: () => Date.parse(LATER), lastDiscussion: async () => last })
+    assert.deepEqual(await look(), [])
+    assert.deepEqual([await look(), reads], [[], 1], 'nothing changed: nothing is read')
+    last = '7 2026-12-08T16:05:00Z'
+    discussions = [issue(7, { id: 'D_7', url, title: 'Which database?' })]
+    assert.deepEqual(await look(), [{ for: url, text: `A new discussion: #7, "Which database?" (${url}), opened by @dani, who can write to the project.`, by: 'dani', guest: true }])
+    assert.deepEqual(put, [seenArgs(['D_7'])])
+    assert.deepEqual((await readOwed(join(dir, 'owed.json'))).map(line => [line.url, line.id]), [[url, 'D_7']])
+  } finally {
+    await rm(dir, { recursive: true, force: true })
+  }
 })

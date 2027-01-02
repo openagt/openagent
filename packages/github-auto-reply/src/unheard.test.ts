@@ -104,6 +104,7 @@ async function fixture(world: World, over: Partial<UnheardDeps> = {}) {
     agents: () => ['brillout-agent'],
     people: async () => ['brillout'],
     covered: async () => ['vikejs/vike'],
+    commitsAfter: async () => -Infinity,
     ghAs,
     calledAs: async (_writer, named) => named,
     sessions: async () => [],
@@ -505,6 +506,24 @@ test("#3484: a pushed commit waits while its session may not go on by itself, it
     await f.done()
     await working.done()
     await commented.done()
+  }
+})
+
+test("#3467: pushed commits are not even read where a person did not switch their reviews on, and count from when they did; comments are heard all the same", async () => {
+  const world: World = { ...PUSHED, comments: [words('C1', 'brillout', 'Why not?', '2026-12-12T10:00:40Z', `${PR}#issuecomment-1`)] }
+  const asked: string[] = []
+  const off = await fixture(world, { sessions: async () => [MADE_BY], commitsAfter: async repo => (asked.push(repo), Infinity) })
+  const later = await fixture(world, { sessions: async () => [MADE_BY], commitsAfter: async () => Date.parse('2026-12-12T10:00:45Z') })
+  try {
+    for (const f of [off, later]) {
+      await f.looks()
+      assert.deepEqual(f.resumed.map(one => [one.text.includes('Why not?'), one.text.includes('pushed')]), [[true, false]])
+    }
+    assert.deepEqual(asked, ['brillout/release-me'])
+    assert.ok(!off.asked.some(one => one.args[1]?.includes('/activity?')))
+  } finally {
+    await off.done()
+    await later.done()
   }
 })
 

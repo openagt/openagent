@@ -10,6 +10,7 @@ import { nodeGitRunner } from '@openagt/git'
 import type { GhRunner } from '@openagt/github'
 import { ADDRESSED_TO_OTHERS, EDITED_TEXT, baseGreenLine, MAYBE_NOT_FOR_YOU, OPEN_SLACK, OTHER_AGENTS_NOTES, REVIEW_LINE, WHOLE_READ_EVERY_MS, answeredBy, answersFor, discussionArgs, discussionLine, editableForkLine, eyesArgs, lastDiscussionArgs, MERGED_LINE, named, outsiderLine, type Answer, type Given, type Told, forgetLooks, listReplies as listRepliesOf, parseThreads, repliesArgs, sessionOfComment, seenArgs, takenElsewhere } from './replies.js'
 import { clear, owe, owedPath, readOwed, updateOwed } from './owed.js'
+import type { AutoReply } from './auto-reply.js'
 
 // What came on the project's open issues and pull requests for this computer's agents: which run a
 // thread is, what of GitHub's answer counts, the threads a new session is started for, and the one read.
@@ -47,10 +48,13 @@ const comment = (login: string, body: string, createdAt: string, association = '
 
 const RED_CHECK = { commits: { nodes: [{ commit: { statusCheckRollup: { contexts: { nodes: [{ __typename: 'CheckRun', name: 'test', conclusion: 'FAILURE', completedAt: AFTER, detailsUrl: 'u-test' }] } } } }] } }
 
+/** Auto reply on since before all of these. */
+const ON = { on: '2026-10-01T00:00:00Z' }
+
 /** A look at a GitHub whose lists of what changed since the last one have nothing the read has not (`inbox.test.ts` has those that do). */
 const listReplies: typeof listRepliesOf = (repo, plugins, deps) => {
   const gh = deps?.gh
-  return listRepliesOf(repo, plugins, { ...deps, ...(gh !== undefined ? { gh: async (args, cwd, env) => (args[1]?.includes('&since=') || args[1]?.includes('?sort=updated&direction=asc') ? '[]' : gh(args, cwd, env)) } : {}) })
+  return listRepliesOf(repo, plugins, { autoReply: async () => ON, ...deps, ...(gh !== undefined ? { gh: async (args, cwd, env) => (args[1]?.includes('&since=') || args[1]?.includes('?sort=updated&direction=asc') ? '[]' : gh(args, cwd, env)) } : {}) })
 }
 
 /** The session each answer continues, or what a new session is for. */
@@ -1329,6 +1333,40 @@ test("the scheduler is told a comment or a review of a person is a direct instru
     assert.deepEqual(await look('2026-10-19T12:00:00Z'), told4)
     merged.push(pr(5, { state: 'MERGED', mergedAt: '2026-10-19T12:01:00Z', mergedBy: { login: 'rom' }, autoMergeRequest: null }))
     assert.deepEqual(await look('2026-10-19T12:02:00Z'), [...told4, ['r5', undefined]], 'told again while no session took it, and the merge')
+  } finally {
+    await rm(dir, { recursive: true, force: true })
+  }
+})
+
+test("auto reply off in the repo, which it is at first, an agent's pull request wakes its session for a person's words alone; on, for each thing whose box is ticked, from then on; a change of it is seen at the next look (#3467)", async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'replies-auto-'))
+  try {
+    const conflict = { mergeable: 'CONFLICTING', baseRef: { name: 'main', target: { committedDate: AFTER } } }
+    const open = [pr(1, { ...RED_CHECK, comments: { nodes: [comment('rom', 'Why?', AFTER)] } }), pr(2, RED_CHECK), pr(3, conflict), pr(4, { recent: { nodes: [commit(4, 'aaa0001', 'rom', AFTER)] } })]
+    const merged = [pr(5, { state: 'MERGED', mergedAt: AFTER, mergedBy: { login: 'rom' }, autoMergeRequest: null })]
+    let whole = 0
+    const gh: GhRunner = async args => {
+      if (args[1] !== 'graphql') return 'HTTP/2.0 200 OK\n\n[]'
+      if (args[3]!.startsWith('query=mutation')) return '{}'
+      if (args.some(arg => arg.startsWith('issues='))) whole++
+      return JSON.stringify(answer(open, [], { prs: merged }))
+    }
+    let autoReply: AutoReply = {}
+    const look = async (cache: string, now = '2026-10-19T12:00:00Z') => {
+      const sessions = [1, 2, 3, 4, 5].map(n => card(`r${n}`, n))
+      await writeFile(join(dir, cache), JSON.stringify({ etags: {}, mergesFrom: Date.parse(BEFORE) }), { flag: 'wx' }).catch(() => {})
+      return (await listReplies(dir, fakePlugins(), { autoReply: async () => autoReply, gh, host: 'this-box', sessions: async () => sessions, cache: join(dir, cache), now: () => Date.parse(now), agents: () => [], people: async () => ['rom'] })).map(one => `${who([one])[0]} ${/The check/.test(one.text) ? 'check' : ''}`.trim()).sort()
+    }
+    assert.deepEqual(await look('a.json'), ['r1'], 'the comment alone, with no word of the red check')
+    autoReply = ON
+    assert.deepEqual(await look('b.json'), ['r1 check', 'r2 check', 'r3', 'r4', 'r5'])
+    autoReply = { ...ON, boxes: { checks: false, commits: false } }
+    assert.deepEqual(await look('b.json'), ['r1', 'r3', 'r5'], 'what waited for its session is told no more')
+    autoReply = { ...ON, boxes: { conflicts: false, merges: false } }
+    assert.deepEqual(await look('b.json'), ['r1 check', 'r2 check', 'r4'])
+    autoReply = { on: '2026-10-19T11:30:00Z' }
+    assert.deepEqual(await look('b.json'), ['r1'], 'what came before it was switched on wakes nobody')
+    assert.ok(whole >= 4)
   } finally {
     await rm(dir, { recursive: true, force: true })
   }
