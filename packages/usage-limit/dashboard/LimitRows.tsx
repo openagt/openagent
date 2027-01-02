@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react'
 import { Checkbox, SavedMark, Select, SelectContent, SelectItem, SelectTrigger, SelectValue, cn, useOpenAgentDown, useSaved } from '@openagt/ui/module'
-import { ADVICE_WORDS, paceFor, type CountedAccount } from '@openagt/util-shared/usage'
-import { ADVICE_COLOR, Speedometer, UsageBar } from '@openagt/util-shared/usage/react'
+import { ADVICE_WORDS, paceFor, type CountedAccount } from '@openagt/util-ui-components/usage'
+import { ADVICE_COLOR, Speedometer, UsageBar } from '@openagt/util-ui-components/usage/react'
 import { LEFT_STOPS, SPEED_STOPS, leftTogether, reachedBy, type Limit, type Limits } from '../src/limits.js'
 import type { Saved } from './limits.js'
 

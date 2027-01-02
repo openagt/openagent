@@ -1,11 +1,11 @@
 {
-  "name": "@openagt/util-shared",
-  "description": "What several packages share and that knows nothing of OpenAgent, each thing at an entry of its own. So far `usage`: how much is left of Claude and ChatGPT accounts together, whether they are used too fast, and the bar and the speedometer that show it.",
+  "name": "@openagt/util-ui-components",
+  "description": "UI components that know nothing of OpenAgent, with what they calculate, each thing at an entry of its own. So far `usage`: how much is left of Claude and ChatGPT accounts together, whether they are used too fast, and the bar and the speedometer that show it.",
   "license": "MIT",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/openagt/openagent.git",
-    "directory": "packages/util-shared"
+    "directory": "packages/util-ui-components"
   },
   "type": "module",
   "engines": {
