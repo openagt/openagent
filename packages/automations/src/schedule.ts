@@ -66,7 +66,8 @@ import { pluginSkills } from './plugin-skills.js'
  * a new session is for, `{ "for": "<what>", "text": "…" }`, starts one, on the automation's agent and model as
  * any automation's session, its record naming what it is for: one session for it, so the
  * check names it next time by its session. `"branch": "<name>"` beside it has the session work on that
- * branch, one that exists, instead of a fresh one. Such a check is told `$SWITCHED_ON` too, when
+ * branch, one that exists, instead of a fresh one. `"direct": true` beside either says that a person told the
+ * agent so themselves, such as in a comment: no plugin's limit on automations holds it back. Such a check is told `$SWITCHED_ON` too, when
  * the automation was switched on on this computer: what came before, it leaves. What the words and
  * what a session is for are about is the check's and the skill's: the scheduler knows nothing of it.
  *

@@ -40,7 +40,10 @@ export interface AutomationLimitArgs {
 /** Where the session may go: on `account` (by its name), on the account sessions take when none is said, or nowhere, and why. */
 export type AutomationRoom = { account?: string } | { reason: string }
 
-/** A plugin's limit on automations: asked before each session an automation starts by itself, never for one a person asked for. */
+/**
+ * A plugin's limit on automations: asked before each session an automation starts by itself, never for one a person asked
+ * for, by hand or in their own words to the agent, such as a comment on GitHub.
+ */
 export type AutomationLimit = (args: AutomationLimitArgs) => Promise<AutomationRoom>
 
 /** The functions a plugin gives automations (#3220): `defineModule<AutomationsPlugin>({ ..., automations: { automationLimit } })`. */
