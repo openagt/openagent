@@ -9,7 +9,8 @@ import { dashboardUrl } from '@openagt/local-data/secure-address'
 import type { Settings } from '@openagt/plugins'
 import { isAgentLogin } from '@openagt/team'
 import { calledHere, runsHere } from './accounts-here.js'
-import { MAINTAINERS, NAMES_A_PERSON, agentSigned, callIn, callable, changedSince, heldBackIn, issueEyesArgs, issueOpener, lookedPath, namesSomeone, seenArgs, unseenArgs, type Owing } from './replies.js'
+import { autoReplyIn, startsAfter, type New, type RepoReply } from './auto-reply.js'
+import { MAINTAINERS, NAMES_A_PERSON, agentSigned, callIn, callable, changedSince, heldBackIn, issueEyesArgs, issueOpener, lastDiscussion, lookedPath, namesSomeone, seenArgs, unseenArgs, type Owing } from './replies.js'
 import { GONE } from './inbox.js'
 import { placeOf } from './listed.js'
 import { owe, owedForPath, updateOwed } from './owed.js'
@@ -20,6 +21,10 @@ import { NOTICE_AGAIN_MS, UNANSWERED_MS, isNotice, isOverNow, notStarted, postNo
  * `github-auto-reply replies --since`: the automation has `each`, so the scheduler starts one `/reply` session per item, its record
  * naming the issue (`for`), for whoever opened it, as for a call. The session answers it as the reply skill says, and its
  * uncertainty skill decides whether it works on it.
+ *
+ * A person switches it on for each repo, in Settings › Auto reply (`auto-reply.ts`, #3467), and picks there what starts a session:
+ * the issues people open, the ones agents open, and the new discussions, which are read and answered as the issues are. What was
+ * opened before, or while its box was not ticked, starts nothing.
  *
  * Only an issue someone who can write to the project opened starts a session: only they start a session,
  * which is theirs. An outsider's issue starts nothing; once a maintainer calls the agent there,
@@ -58,7 +63,8 @@ import { NOTICE_AGAIN_MS, UNANSWERED_MS, isNotice, isOverNow, notStarted, postNo
  * the account it reads as a point of the 5000 it has an hour for everything. A look is every
  * 15 seconds, as the reply automation checks, so it first asks GitHub whether any issue or pull request changed ({@link CHANGED}),
  * by the answer it last had (its ETag), free when nothing did: a new issue, a comment and a closing
- * each change one. When nothing changed since a read that found no new issue, nothing is read, but
+ * each change one. A discussion changes none of them: the reply look, which runs just before, asks GitHub which one changed last,
+ * and keeps it ({@link lastDiscussion}). When nothing changed since a read that found no new issue, nothing is read, but
  * every {@link ISSUES_READ_EVERY_MS}, for a 👀 an agent elsewhere put, which changes no issue. A
  * read that found one reads again at the next look, until none is left: its session is not started yet
  * (the automation's cap is held), and an agent elsewhere may take it meanwhile. What the question last
@@ -73,7 +79,7 @@ import { NOTICE_AGAIN_MS, UNANSWERED_MS, isNotice, isOverNow, notStarted, postNo
  * session's record naming the account; the scheduler's own when nobody is known (#3199).
  */
 
-/** How many of the issues opened last a look reads: more than open in the seconds between two looks. */
+/** How many of the issues, and of the discussions, opened last a look reads: more than open in the seconds between two looks. */
 export const ISSUES_LIMIT = 20
 
 /** The cheap question, REST's: did an issue or a pull request change, which is its last change. */
@@ -83,22 +89,25 @@ const CHANGED = 'repos/{owner}/{repo}/issues?state=all&sort=updated&direction=de
 export const ISSUES_READ_EVERY_MS = 5 * 60_000
 
 /**
- * What the cheap question last answered, by its ETag, when the last read found no new issue, the 👀 this check put on the
+ * What the cheap question last answered, by its ETag, the discussion that had changed last, when the last read found no new issue, the 👀 this check put on the
  * issues that wait for a session, as `<address> <login>`, and those it put on their openers' comments, by GitHub's ids (`heard`);
  * and since when each of these issues waits (`waiting`).
  */
 interface Looked {
   etag?: string
+  discussion?: string
   noneAt?: number
   seen?: string[]
   heard?: string[]
   waiting?: Waiting[]
 }
 
-/** An issue that has this check's 👀 and waits for its session. */
+/** An issue or a discussion that has this check's 👀 and waits for its session. */
 interface Waiting {
   /** Its address. */
   for: string
+  /** What it is, by its box in Settings › Auto reply. */
+  box: New
   /** The account whose 👀 it is: none, the account sessions use. */
   as?: string
   /** Since when, epoch ms. */
@@ -114,7 +123,7 @@ interface Waiting {
 async function readLooked(path: string | undefined): Promise<Looked> {
   if (path === undefined) return {}
   const read = await readFile(path, 'utf8').then(text => JSON.parse(text) as Looked, () => ({}) as Looked)
-  return { ...(typeof read.etag === 'string' ? { etag: read.etag } : {}), ...(typeof read.noneAt === 'number' ? { noneAt: read.noneAt } : {}), ...(Array.isArray(read.seen) ? { seen: read.seen } : {}), ...(Array.isArray(read.heard) ? { heard: read.heard } : {}), ...(Array.isArray(read.waiting) ? { waiting: read.waiting } : {}) }
+  return { ...(typeof read.etag === 'string' ? { etag: read.etag } : {}), ...(typeof read.discussion === 'string' ? { discussion: read.discussion } : {}), ...(typeof read.noneAt === 'number' ? { noneAt: read.noneAt } : {}), ...(Array.isArray(read.seen) ? { seen: read.seen } : {}), ...(Array.isArray(read.heard) ? { heard: read.heard } : {}), ...(Array.isArray(read.waiting) ? { waiting: read.waiting } : {}) }
 }
 
 async function writeLooked(path: string | undefined, looked: Looked): Promise<void> {
@@ -123,25 +132,30 @@ async function writeLooked(path: string | undefined, looked: Looked): Promise<vo
   await writeFile(path, JSON.stringify(looked))
 }
 
-const QUERY = `query($owner: String!, $name: String!) {
-  repository(owner: $owner, name: $name) {
-    issues(states: OPEN, first: ${ISSUES_LIMIT}, orderBy: { field: CREATED_AT, direction: DESC }) {
+/** What a look reads of the issues, or of the discussions, opened last. */
+const OPENED = `(states: OPEN, first: ${ISSUES_LIMIT}, orderBy: { field: CREATED_AT, direction: DESC }) {
       nodes {
         id number title url createdAt body author { login } authorAssociation
         reactions(content: EYES, last: 20) { nodes { user { login } } }
         comments(last: 30) { nodes { id url body author { login } authorAssociation } }
       }
-    }
+    }`
+
+const QUERY = `query($owner: String!, $name: String!) {
+  repository(owner: $owner, name: $name) {
+    issues${OPENED}
+    discussions${OPENED}
   }
 }`
 
 /**
- * What became of an issue that waited for a session and is none to answer any more, no session being for it: an agent `answered` it, it was
- * `taken` by a maintainer, an agent elsewhere, or closed, or it is `gone`. It `waits` still when it only left the issues opened last, or when a
- * call in it, of one of `callable`, starts its session.
+ * What became of an issue or a discussion that waited for a session and is none to answer any more, no session being for it: an agent `answered`
+ * it, it was `taken` by a maintainer, an agent elsewhere, or closed, or it is `gone`. It is `called` when a call in it, of one of `callable`,
+ * starts its session, and `waits` still when it only left the ones opened last, or a person switched auto reply off for it.
  */
-async function becameOf(gh: GhRunner, repo: string, { for: url }: Waiting, agents: readonly string[], callable: readonly string[], ours: readonly string[]): Promise<'answered' | 'taken' | 'gone' | 'waits'> {
-  const query = `query($owner: String!, $name: String!) { repository(owner: $owner, name: $name) { issue(number: ${placeOf(url)!.number}) { body state author { login } reactions(content: EYES, last: 20) { nodes { user { login } } } comments(last: 30) { nodes { body author { login } authorAssociation } } } } }`
+async function becameOf(gh: GhRunner, repo: string, { for: url }: Waiting, agents: readonly string[], callable: readonly string[], ours: readonly string[]): Promise<'answered' | 'taken' | 'gone' | 'called' | 'waits'> {
+  const { kind, number } = placeOf(url)!
+  const query = `query($owner: String!, $name: String!) { repository(owner: $owner, name: $name) { issue: ${kind}(number: ${number}) { body closed author { login } reactions(content: EYES, last: 20) { nodes { user { login } } } comments(last: 30) { nodes { body author { login } authorAssociation } } } } }`
   const read = JSON.parse(await gh(['api', 'graphql', '-F', 'owner={owner}', '-F', 'name={repo}', '-f', `query=${query}`], repo)) as { data?: { repository?: { issue?: Node | null } } }
   const issue = read.data?.repository?.issue
   if (issue === null || issue === undefined) return 'gone'
@@ -150,17 +164,17 @@ async function becameOf(gh: GhRunner, repo: string, { for: url }: Waiting, agent
   const whose = byAgent(issue, agents) ? issueOpener(issue, agents)?.login : author(issue)
   const byOpener = (comment: Node): boolean => whose !== undefined && author(comment)?.toLowerCase() === whose.toLowerCase()
   const words = [text(issue['body']), ...written.filter(comment => maintainer(comment) || byOpener(comment)).map(comment => text(comment['body']))]
-  if (words.some(said => callIn(said, callable) !== undefined)) return 'waits'
-  return issue['state'] !== 'OPEN' || takenElsewhere(issue, url, ours, whose) || written.some(comment => maintainer(comment) && !byOpener(comment)) ? 'taken' : 'waits'
+  if (words.some(said => callIn(said, callable) !== undefined)) return 'called'
+  return issue['closed'] === true || takenElsewhere(issue, url, ours, whose) || written.some(comment => maintainer(comment) && !byOpener(comment)) ? 'taken' : 'waits'
 }
 
 /** The gh command line of the one read: the repository is the one the working directory is in. */
-export function issuesArgs(): string[] {
+export function newThreadsArgs(): string[] {
   return ['api', 'graphql', '-F', 'owner={owner}', '-F', 'name={repo}', '-f', `query=${QUERY}`]
 }
 
-/** A new issue as the scheduler is told it: what its session is for, and its first words; for a teammate's, theirs (`by`), and the account their agent works as. */
-export interface NewIssue {
+/** A new issue or discussion as the scheduler is told it: what its session is for, and its first words; for a teammate's, theirs (`by`), and the account their agent works as. */
+export interface NewThread {
   for: string
   text: string
   /** Whoever opened it: the session is theirs, but for an agent's account's. None for an agent's account nobody is known to have added: the session is the scheduler's own. */
@@ -185,7 +199,8 @@ export interface OpenerComment {
  * which its session reads with it; for a report from the dashboard, `reported`: `by` is the person it was posted for, whose write
  * access to the project is still to be asked.
  */
-export interface FoundIssue extends NewIssue {
+export interface FoundThread extends NewThread {
+  box: New
   call?: Owing
   comments: OpenerComment[]
   reported?: true
@@ -228,27 +243,33 @@ const takenElsewhere = (issue: Node, url: string, ours: readonly string[], whose
 }
 
 /**
- * The issues of GitHub's answer `output` that a new session answers, oldest first, each with whoever opened it (`by`): opened after `since` by
+ * The issues and discussions of GitHub's answer `output` that a new session answers, oldest first, each with whoever opened it (`by`): opened after
+ * `after` says for what it is, epoch ms, by
  * someone who can write to the project, one of OpenAgent's accounts among them (an agent's own issue, such as a shortcoming it
  * reports, #3093), or a report one of OpenAgent's accounts posted for a person (`reported`, `by` that person, whose write access
  * is still to be asked), none a session of `cards` is for, nor one that calls the agent, that an agent answered or took, or that a maintainer other than its opener commented on, or its opener called the agent in. `agents` are OpenAgent's GitHub accounts, by login; `people`, the logins of this OpenAgent's people;
  * `ours`, the 👀 this check put itself ({@link eyeOf}), which take nothing. Each with the comments its opener wrote in it.
  */
-export function newIssues(output: unknown, cards: readonly SessionCard[], since: string, agents: readonly string[] = [], people: readonly string[] = [], ours: readonly string[] = []): FoundIssue[] {
+export function newThreads(output: unknown, cards: readonly SessionCard[], after: Readonly<Record<New, number>>, agents: readonly string[] = [], people: readonly string[] = [], ours: readonly string[] = []): FoundThread[] {
   const repository = ((output as Node | null)?.['data'] as Node | null | undefined)?.['repository'] as Node | null | undefined
   const taken = new Set(cards.flatMap(card => (typeof card.caller?.['for'] === 'string' ? [card.caller['for']] : [])))
   // GitHub lists the newest first; the scheduler gives the next free session to the first (#3090).
-  const oldestFirst = nodes(repository?.['issues']).sort((a, b) => Date.parse(text(a['createdAt'])) - Date.parse(text(b['createdAt'])))
-  return oldestFirst.flatMap(issue => {
+  const opened = (['issue', 'discussion'] as const).flatMap(kind => nodes(repository?.[`${kind}s`]).map(issue => ({ kind, issue })))
+  const oldestFirst = opened.sort((a, b) => Date.parse(text(a.issue['createdAt'])) - Date.parse(text(b.issue['createdAt'])))
+  return oldestFirst.flatMap(({ kind, issue }) => {
     const url = issue['url']
     const number = issue['number']
     const at = text(issue['createdAt'])
-    if (typeof url !== 'string' || typeof number !== 'number' || !(Date.parse(at) > Date.parse(since)) || taken.has(url)) return []
+    if (typeof url !== 'string' || typeof number !== 'number' || taken.has(url)) return []
     const body = text(issue['body'])
     const calls = (words: string): boolean => callIn(words, callable(agents, people)) !== undefined
     const whose = byAgent(issue, agents) ? issueOpener(issue, agents) : undefined
     const reported = whose?.reported === true
     if (!reported && !maintainer(issue)) return []
+    // An account of OpenAgent's among its people is a person's own.
+    const isAgents = byAgent(issue, agents) && !reported && !byAgent(issue, people)
+    const box = kind === 'discussion' ? 'discussions' : isAgents ? 'agentIssues' : 'issues'
+    if (!(Date.parse(at) > after[box])) return []
     const by = whose?.reported ? whose.login : author(issue)
     if (takenElsewhere(issue, url, ours, by) || calls(body)) return []
     const opener = (node: Node): boolean => by !== undefined && author(node)?.toLowerCase() === by.toLowerCase()
@@ -270,7 +291,7 @@ export function newIssues(output: unknown, cards: readonly SessionCard[], since:
         : `opened by ${by !== undefined ? `@${by}` : 'someone'}, who can write to the project`
     const title = text(issue['title'])
     const call = typeof issue['id'] === 'string' ? { call: { url, said: `@${by ?? 'someone'} opened #${number}: ${title}`, id: issue['id'] } } : {}
-    return [{ for: url, text: `A new issue: #${number}, "${title}" (${url}), ${who}.`, ...(by !== undefined ? { by } : {}), ...call, comments, ...(reported ? { reported: true as const } : {}) }]
+    return [{ for: url, text: `A new ${kind}: #${number}, "${title}" (${url}), ${who}.`, box, ...(by !== undefined ? { by } : {}), ...call, comments, ...(reported ? { reported: true as const } : {}) }]
   })
 }
 
@@ -307,7 +328,7 @@ export async function listSessionsOnIssues(repo: string, sessions: () => Promise
  * is first told, and its opener's comments in it theirs; and owed by its session from its start, as a call is, each as it gets its 👀
  * (`owedFor`). Throws when GitHub cannot answer.
  */
-export async function listNewIssues(
+export async function listNewThreads(
   repo: string,
   settings: Settings,
   deps: {
@@ -329,6 +350,10 @@ export async function listNewIssues(
     now?: () => number
     /** Where the looks' cache is: the clone's `.git` folder's, else none. */
     cache?: string
+    /** Auto reply in the project's repo. */
+    autoReply?: () => Promise<RepoReply>
+    /** The discussion that changed last, as the reply look found it ({@link lastDiscussion}). */
+    lastDiscussion?: () => Promise<string | undefined>
     /** What holds back the session of the issue at `item`, its address. */
     heldBack?: (item: string) => Promise<Held | undefined>
     /** Where this computer's dashboard is. */
@@ -337,19 +362,25 @@ export async function listNewIssues(
     /** Where what a session started for an issue will owe waits, by the issue's address and the account it works as, until the session takes it as it starts. */
     owedFor?: (thread: string, account?: string) => string
   },
-): Promise<NewIssue[]> {
+): Promise<NewThread[]> {
   const gh = deps.gh ?? nodeGhRunner()
   const now = (deps.now ?? Date.now)()
+  const autoReply = await (deps.autoReply ?? (() => autoReplyIn(repo, settings)))()
+  const afterFor = (box: New): number => Math.max(Date.parse(deps.since), startsAfter(box, autoReply))
+  const after = { issues: afterFor('issues'), agentIssues: afterFor('agentIssues'), discussions: afterFor('discussions') }
   const cache = deps.cache ?? (await lookedPath(repo, 'issues'))
   const looked = await readLooked(cache)
+  // Where nothing that is opened starts a session, and nothing waits for one since before, GitHub is asked nothing.
+  if (Object.values(after).every(from => from === Infinity) && looked.waiting === undefined) return []
   const question = await changedSince(gh, repo, CHANGED, looked.etag)
-  const etag = question.etag !== undefined ? { etag: question.etag } : {}
-  if (!question.changed && looked.noneAt !== undefined && now - looked.noneAt < ISSUES_READ_EVERY_MS) return []
+  const discussion = await (deps.lastDiscussion ?? (() => lastDiscussion(repo)))()
+  const answers = { ...(question.etag !== undefined ? { etag: question.etag } : {}), ...(discussion !== undefined ? { discussion } : {}) }
+  if (!question.changed && discussion === looked.discussion && looked.noneAt !== undefined && now - looked.noneAt < ISSUES_READ_EVERY_MS) return []
   const cards = await (deps.sessions ?? (() => projectSessions(repo)))()
-  const answered = await gh(issuesArgs(), repo)
+  const answered = await gh(newThreadsArgs(), repo)
   const people = await (deps.people ?? (() => peopleLogins()))()
   const agents = (deps.agents ?? (() => accountLogins(accountsRoot())))()
-  const candidates = newIssues(JSON.parse(answered) as unknown, cards, deps.since, agents, people, looked.seen)
+  const candidates = newThreads(JSON.parse(answered) as unknown, cards, after, agents, people, looked.seen)
   // A report posted for a person is theirs when they can write to the project, asked of GitHub once a look for each; else nothing starts.
   const writes = new Map<string, Promise<boolean>>()
   const mayWrite = (login: string): Promise<boolean> => {
@@ -366,8 +397,8 @@ export async function listNewIssues(
   const asked = new Map<string, Promise<string | undefined>>()
   const askCalledAs = deps.calledAs ?? (opener => calledHere(settings, opener))
   const told = await Promise.all(
-    found.map(async ({ by, comments, call, ...issue }): Promise<{ issue: NewIssue; comments: OpenerComment[]; call: Owing | undefined }> => {
-      if (by === undefined) return { issue, comments, call }
+    found.map(async ({ by, box, comments, call, ...issue }): Promise<{ issue: NewThread; box: New; comments: OpenerComment[]; call: Owing | undefined }> => {
+      if (by === undefined) return { issue, box, comments, call }
       const key = by.toLowerCase()
       const agent = agents.find(one => one.toLowerCase() === key)
       if (!asked.has(key)) asked.set(key, agent !== undefined ? Promise.resolve(agent) : askCalledAs(by))
@@ -377,7 +408,7 @@ export async function listNewIssues(
       const adder = agent !== undefined && !isPerson ? await (deps.adder ?? adderOf)(agent) : undefined
       const whose = agent === undefined || isPerson ? { by } : adder && { by, agent: true as const, ...adder }
       const text = [issue.text, ...comments.flatMap(({ owed, body }) => (owed !== undefined ? [`- @${by} commented (${owed.url}):\n${body.trim()}`] : [])), ...(comments.some(({ body }) => namesSomeone(body)) ? [`\n${NAMES_A_PERSON}`] : [])].join('\n')
-      return { issue: { ...issue, text, ...whose, ...(login !== undefined ? { gitAccount: login } : {}), ...(guest ? { guest: true as const } : {}) }, comments, call }
+      return { issue: { ...issue, text, ...whose, ...(login !== undefined ? { gitAccount: login } : {}), ...(guest ? { guest: true as const } : {}) }, box, comments, call }
     }),
   )
   // Each gets its 👀 once, and the cache keeps whose it is first: the next look could not tell it from an agent's elsewhere, and
@@ -388,7 +419,8 @@ export async function listNewIssues(
   const heardBefore = (looked.heard ?? []).filter(id => told.some(({ comments }) => comments.some(comment => comment.id === id)))
   const unseen = told.flatMap(({ issue, comments, call }) => {
     const as = issue.gitAccount ?? runsAs
-    const put = issueEyesArgs(issue.for)
+    // A discussion's is put by GitHub's id of it.
+    const put = issueEyesArgs(issue.for) ?? (call?.id !== undefined ? seenArgs([call.id]) : undefined)
     if (cache === undefined || as === undefined || put === undefined) return []
     const eyed = had.some(eye => eye.startsWith(`${issue.for} `))
     const unheard = comments.filter(comment => !heardBefore.includes(comment.id))
@@ -398,13 +430,13 @@ export async function listNewIssues(
   const seen = [...had, ...unseen.flatMap(one => (one.eye !== undefined ? [one.eye] : []))]
   const heard = [...heardBefore, ...unseen.flatMap(one => one.unheard)]
   const before = new Map((looked.waiting ?? []).map(one => [one.for, one]))
-  const waiting = told.flatMap(({ issue, comments, call }): Waiting[] => {
+  const waiting = told.flatMap(({ issue, box, comments, call }): Waiting[] => {
     if (call?.id === undefined || !seen.some(eye => eye.startsWith(`${issue.for} `))) return []
     const words = [call.id, ...comments.map(comment => comment.id)]
-    return [{ ...(before.get(issue.for) ?? { for: issue.for, ...(issue.gitAccount !== undefined ? { as: issue.gitAccount } : {}), at: now }), words }]
+    return [{ ...(before.get(issue.for) ?? { for: issue.for, box, ...(issue.gitAccount !== undefined ? { as: issue.gitAccount } : {}), at: now }), words }]
   })
   const gone = (looked.waiting ?? []).filter(one => !told.some(({ issue }) => issue.for === one.for) && !cards.some(card => card.caller?.['for'] === one.for))
-  const keep = async (waiting: readonly Waiting[]): Promise<void> => writeLooked(cache, { ...etag, ...(found.length === 0 ? { noneAt: now } : {}), ...(seen.length > 0 ? { seen } : {}), ...(heard.length > 0 ? { heard } : {}), ...(waiting.length > 0 ? { waiting: [...waiting] } : {}) })
+  const keep = async (waiting: readonly Waiting[]): Promise<void> => writeLooked(cache, { ...answers, ...(found.length === 0 ? { noneAt: now } : {}), ...(seen.length > 0 ? { seen } : {}), ...(heard.length > 0 ? { heard } : {}), ...(waiting.length > 0 ? { waiting: [...waiting] } : {}) })
   await keep([...waiting, ...gone])
   const owedFor = deps.owedFor ?? ((thread, account) => owedForPath(repo, thread, account))
   const handed = new Date(now).toISOString()
@@ -420,8 +452,10 @@ export async function listNewIssues(
   const asOf = async (one: Waiting): Promise<GhRunner> => (deps.actAs ?? (async () => gh))(one.as)
   const still = [...waiting]
   for (const one of gone) {
-    const became = await becameOf(gh, repo, one, agents, callable(agents, people), looked.seen ?? []).catch(() => 'waits' as const)
-    if (became === 'waits') {
+    const became = await becameOf(gh, repo, one, agents, callable(agents, people), looked.seen ?? []).catch(() => undefined)
+    // Switched off since it waits: no agent is to answer it any more.
+    const off = became === 'waits' && after[one.box] >= one.at
+    if (became === undefined || became === 'called' || (became === 'waits' && !off)) {
       still.push(one)
       continue
     }
@@ -429,7 +463,7 @@ export async function listNewIssues(
       // An agent answered it, in a session no check started: a person's own. Else it is for no agent any more.
       .then(async as => {
         if (became === 'answered') await putRocket(as, one.words, repo)
-        if (became === 'taken') await as(unseenArgs(one.words), repo)
+        if (became === 'taken' || off) await as(unseenArgs(one.words), repo)
       })
       .then(() => true, (err: unknown) => GONE.test(errorMessage(err)) || (log(`[github-auto-reply] the 👀 on ${one.for} could not be followed up: ${errorMessage(err)}`), false))
     if (settled) await rm(owedFor(one.for, one.as), { force: true })

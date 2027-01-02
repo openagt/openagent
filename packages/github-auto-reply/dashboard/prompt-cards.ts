@@ -19,8 +19,8 @@ interface Place {
 type Thing =
   /** Someone's words: a comment, a review, a line comment, the text of an issue that calls the agent. */
   | { kind: 'comment'; login: string; did: string; place: Place; body: string }
-  /** A new issue: who opened it, and its title. */
-  | { kind: 'issue'; login: string; place: Place; title: string }
+  /** A new issue or discussion: who opened it, and its title. */
+  | { kind: 'opened'; login: string; place: Place; title: string }
   /** Commits someone pushed to the agent's pull request. */
   | { kind: 'pushed'; login: string; place: Place; sha: string; headline: string; url: string }
   /** What GitHub says of a thread: its red checks, its conflict and its merge, one line each, on one card. */
@@ -41,7 +41,7 @@ function card(thing: Exclude<Thing, { kind: 'owed' }>): UiPromptCard {
   if (thing.kind === 'github') return { icon: GitHubMark, heading: 'GitHub', place, lines: thing.lines }
   const who = { image: avatar(thing.login), place }
   if (thing.kind === 'comment') return { ...who, heading: `@${thing.login} ${thing.did}`, body: thing.body }
-  if (thing.kind === 'issue') return { ...who, heading: `@${thing.login} opened`, body: plain(thing.title) }
+  if (thing.kind === 'opened') return { ...who, heading: `@${thing.login} opened`, body: plain(thing.title) }
   return { ...who, heading: `@${thing.login} pushed to`, body: `[${thing.sha}](${thing.url}) ${thing.headline}` }
 }
 
@@ -58,8 +58,8 @@ const REMINDER = 'On GitHub, you were handed these and have not cleared them:'
 const FOR_THE_AGENT = ['Your pull request is merged: ', 'Review the commits above on your own', 'Answer in the discussion, ', 'The words above that do not call you ']
 
 const LOGIN = String.raw`([\w-]+(?:\[bot\])?)`
-/** A new issue: `A new issue: #2628, "Title" (<url>), opened by @brillout, who can write to the project.`, then the comments its opener wrote in it, each as under a thread's head. */
-const NEW_ISSUE = new RegExp(String.raw`^A new issue: #(\d+), "(.*)" \((\S+)\), opened by (?:@${LOGIN}|someone)(?:, .*)?\.$`)
+/** A new issue, or a new discussion: `A new issue: #2628, "Title" (<url>), opened by @brillout, who can write to the project.`, then the comments its opener wrote in it, each as under a thread's head. */
+const OPENED = new RegExp(String.raw`^A new (issue|discussion): #(\d+), "(.*)" \((\S+)\), opened by (?:@${LOGIN}|someone)(?:, .*)?\.$`)
 const WORDS = new RegExp(String.raw`^- @${LOGIN}(?:, who opened it,)? (commented|reviewed|requested changes|opened it) \((\S+)\):$`)
 const LINE_COMMENT = new RegExp(String.raw`^- @${LOGIN} on (.+?) \((\S+)\):$`)
 const PUSHED = new RegExp(String.raw`^- @${LOGIN} pushed ([0-9a-f]+) "(.*)" \((\S+)\)$`)
@@ -83,7 +83,7 @@ const threadLabel = (kind: string, number: string): string => `${kind === 'pull 
 const check = (name: string, url: string): string => (/^https?:\/\//.test(url) ? `[${name.replace(/[[\]]/g, '\\$&')}](${url})` : `"${name}"`)
 
 /**
- * The reply automation's prompt as cards: its thread heads, each with the cards under it, and the new issues; one of owed
+ * The reply automation's prompt as cards: its thread heads, each with the cards under it, and the new issues and discussions; one of owed
  * words alone has no card, and says how many are owed. Undefined for another prompt, or when any of it is not such a
  * thing, the agent's own lines after commits aside: the prompt then shows as text.
  */
@@ -114,11 +114,11 @@ export function replyCards({ text: printed, automation }: UiPrompt): UiPromptCar
       continue
     }
     if (skipping) continue
-    const issue = NEW_ISSUE.exec(line)
-    if (issue) {
+    const opened = OPENED.exec(line)
+    if (opened) {
       close()
-      thread = { label: threadLabel('issue', issue[1]!), url: issue[3]! }
-      items.push({ kind: 'issue', login: issue[4] ?? 'someone', place: thread, title: issue[2]! })
+      thread = { label: threadLabel(opened[1]!, opened[2]!), url: opened[4]! }
+      items.push({ kind: 'opened', login: opened[5] ?? 'someone', place: thread, title: opened[3]! })
       continue
     }
     if (FOR_THE_AGENT.some(said => line.startsWith(said))) {
