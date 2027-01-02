@@ -1,10 +1,9 @@
-import { createHash } from 'node:crypto'
 import { readFile, stat } from 'node:fs/promises'
 import { fileTag, sendBody } from './compress.js'
 import { join, normalize, sep } from 'node:path'
 import type { IncomingMessage, ServerResponse } from 'node:http'
 import { contentTypeFor } from './content-type.js'
-import { dashboardPage } from './page.js'
+import { dashboardPage, withBuild } from './page.js'
 import { requestPathname } from '../request-path.js'
 
 // Serve the built dashboard bundle (#405). The dashboard is a plain Vite SPA — one static
@@ -44,12 +43,15 @@ async function fileIn(dir: string, pathname: string): Promise<string | undefined
 
 const notBuilt = (res: ServerResponse): void => void res.writeHead(404, { 'content-type': 'text/plain' }).end('dashboard bundle not built')
 
-/** Send the page of the bundle `dir` (page.ts), which a browser always asks for again: it names every other file by its version. */
-async function sendPage(req: IncomingMessage, res: ServerResponse, dir: string): Promise<void> {
+/**
+ * Send the page of the bundle `dir` (page.ts), served as `build`. A browser keeps no copy of it: it
+ * shows one it kept under `no-cache` without asking when it restores a tab or goes Back, and the
+ * page of an old build then ran the plugins of the new one (#3466).
+ */
+async function sendPage(req: IncomingMessage, res: ServerResponse, dir: string, build: string | undefined): Promise<void> {
   const page = await dashboardPage(dir)
   if (page === undefined) return notBuilt(res)
-  const etag = `"${createHash('sha256').update(page).digest('base64url').slice(0, 16)}"`
-  await sendBody(req, res, 200, { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-cache', etag }, page, etag)
+  await sendBody(req, res, 200, { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store' }, build === undefined ? page : withBuild(page, build))
 }
 
 /**
@@ -71,13 +73,13 @@ async function sendFile(req: IncomingMessage, res: ServerResponse, root: string,
  * Serve `dir`'s static bundle for this request: the requested file when it exists,
  * otherwise `index.html` (the SPA fallback, so client routes and unknown paths still
  * boot the app). A request that escapes `dir` falls back to `index.html` rather than reading
- * outside the bundle.
+ * outside the bundle. `build` is the one this OpenAgent says it serves, which the page names.
  */
-export async function serveClientBundle(req: IncomingMessage, res: ServerResponse, dir: string): Promise<void> {
+export async function serveClientBundle(req: IncomingMessage, res: ServerResponse, dir: string, build?: string): Promise<void> {
   // Neither an unparseable request target nor a malformed escape (`/%zz`) may throw: this
   // runs void-dispatched, so an exception here would be an unhandled rejection that takes
   // OpenAgent down (#938). Both fall back to the SPA shell like any other unknown path.
   const page = join(normalize(dir), 'index.html')
   const target = (await fileIn(dir, requestPathname(req) ?? '/')) ?? page
-  await (target === page ? sendPage(req, res, dir) : sendFile(req, res, dir, target))
+  await (target === page ? sendPage(req, res, dir, build) : sendFile(req, res, dir, target))
 }

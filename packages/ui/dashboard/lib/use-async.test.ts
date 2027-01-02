@@ -489,6 +489,29 @@ describe('an answer stored for the next visit', () => {
     expect(Object.keys(localStorage).sort()).toEqual(['a-draft', 'openagent:read:session:2'])
   })
 
+  test('one a page of another build stored is not shown: its shape may be another (#3466)', async () => {
+    const build = (content: string) => void (document.head.innerHTML = `<meta name="openagent-build" content="${content}">`)
+    try {
+      build('aaaa1111')
+      const first = renderHook(() => usePolled(() => Promise.resolve(3), 0, 10_000, [], { remember: 'queue:p1', stored: true }))
+      await act(async () => {})
+      first.unmount()
+      const shown = () => {
+        const { result, unmount } = renderHook(() => usePolled(() => new Promise<number>(() => {}), 0, 10_000, [], { remember: 'queue:p1', stored: true }))
+        const { value, state } = result.current
+        unmount()
+        return { value, state }
+      }
+      reopen()
+      build('bbbb2222')
+      expect(shown()).toEqual({ value: 0, state: 'unknown' })
+      build('aaaa1111')
+      expect(shown()).toEqual({ value: 3, state: 'kept' })
+    } finally {
+      document.head.replaceChildren()
+    }
+  })
+
   test('only a read that asks for it is stored', async () => {
     const plain = renderHook(() => usePolled(() => Promise.resolve(3), 0, 10_000, [], { remember: 'plain' }))
     await settle()

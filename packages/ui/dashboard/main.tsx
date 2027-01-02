@@ -4,7 +4,7 @@ import './lib/fonts.js'
 import { AppFrame } from './components/AppFrame.js'
 import { App } from './App.js'
 import { TeamSignInPage } from './components/TeamSignIn.js'
-import { missingFile } from './lib/build-watch.js'
+import { reloadOutdated } from './lib/build-watch.js'
 import { workAroundPageTranslation } from './lib/page-translation.js'
 import { workAroundPlainHttpClipboard } from './lib/plain-http-clipboard.js'
 import { preloadModules } from './lib/use-modules.js'
@@ -26,7 +26,7 @@ import type { ReactNode } from 'react'
 // A file split off the page that it loads late (a grammar of the code colours, say) and did not
 // load: one of an old build, gone since OpenAgent was updated, reloads the page into the new one.
 addEventListener('vite:preloadError', event => {
-  if (missingFile()) event.preventDefault()
+  if (reloadOutdated()) event.preventDefault()
 })
 // The Esc that Vimium keeps from a popup's field closes the popup all the same (#2804).
 workAroundVimiumEscape()

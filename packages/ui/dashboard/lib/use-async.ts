@@ -1,5 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type DependencyList } from 'react'
 import { changesSoFar, isUnreachable } from './rpc.js'
+import { pageBuild } from './build-watch.js'
 
 // Every panel here reads the same way: ask OpenAgent, hold the answer, drop it on the
 // floor if the component moved on. That was written out 12 times, and only the usage
@@ -25,8 +26,8 @@ import { changesSoFar, isUnreachable } from './rpc.js'
  *   same question wait for the same answer, and each answer reaches both.
  * - `{ remember: key, stored: true }`: also kept in this browser, for the next time the page is
  *   opened: it shows the last answer from its first frame, faded ({@link StaleReads}) when the
- *   fresh one is slow, until it lands, if it was read lately ({@link STORED_STANDS_MS}). For what
- *   a person opens the page to glance at (the Overview's cards).
+ *   fresh one is slow, until it lands, if it was read lately ({@link STORED_STANDS_MS}), by a page
+ *   of the same build. For what a person opens the page to glance at (the Overview's cards).
  */
 export type Keep = 'previous' | { remember: string; stored?: true }
 
@@ -63,13 +64,16 @@ function storage(): Storage | undefined {
   }
 }
 
-/** The answer stored under `key` by an earlier visit, if it was read within {@link STORED_STANDS_MS}. */
+/**
+ * The answer stored under `key` by an earlier visit, if it was read within {@link STORED_STANDS_MS}
+ * by a page of this build: another's may have another shape, which this one's code cannot draw (#3466).
+ */
 export function storedAnswer(key: string): { value: unknown } | undefined {
   try {
     const text = storage()?.getItem(STORED_PREFIX + key)
     if (!text) return undefined
-    const stored = JSON.parse(text) as { at?: unknown; value?: unknown }
-    return typeof stored.at === 'number' && Date.now() - stored.at < STORED_STANDS_MS ? { value: stored.value } : undefined
+    const stored = JSON.parse(text) as { at?: unknown; build?: unknown; value?: unknown }
+    return typeof stored.at === 'number' && Date.now() - stored.at < STORED_STANDS_MS && stored.build === pageBuild() ? { value: stored.value } : undefined
   } catch {
     return undefined
   }
@@ -98,8 +102,9 @@ function store(key: string, value: unknown): void {
     const last = written.get(key)
     if (text === undefined || (last?.text === text && now - last.at < STORED_AGAIN_MS)) return
     written.set(key, { text, at: now })
+    const build = pageBuild()
     if (text.length > STORED_MAX) storage()?.removeItem(STORED_PREFIX + key)
-    else storage()?.setItem(STORED_PREFIX + key, `{"at":${now},"value":${text}}`)
+    else storage()?.setItem(STORED_PREFIX + key, `{"at":${now},${build === undefined ? '' : `"build":"${build}",`}"value":${text}}`)
   } catch {
     // A full or refused storage only costs the next visit its first frame.
   }
