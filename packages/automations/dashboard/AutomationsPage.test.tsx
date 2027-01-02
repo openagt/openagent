@@ -563,16 +563,16 @@ describe('the Automations page: its rows', () => {
     expect(within(row('/old')).queryByText(/^Switched on/)).toBeNull()
   })
 
-  test("a row that comes and goes with its plugin has no switch: its line says which plugin it is on with, a link to the plugin's switch; it is edited as any", async () => {
+  test("a row that comes and goes with its plugin has no switch: its line says that it is on with it, and how to disable it, a link to the plugin's switch; it is edited as any", async () => {
     const at = '2026-10-03T08:00:00.000Z'
     const status = { ...STATUS, switches: { reply: at }, switchedBy: { reply: { plugin: 'github-auto-reply' } }, schedule: [{ automation: 'reply', every: '1d', ...ON_CLAUDE, plugin: 'github-auto-reply', withPlugin: 'GitHub replies' }] }
     const { host } = hostAnswering(() => ({ ok: true, output: status }))
     show(host, [GEMSTACK])
     await screen.findByRole('region', { name: 'gemstack' })
     expect(within(row('/reply')).queryByRole('switch')).toBeNull()
-    expect(row('/reply').textContent).toContain('On while the plugin GitHub replies is on')
+    expect(row('/reply').textContent).toContain('On while the plugin GitHub replies is on: to disable /reply, switch off that plugin')
     expect(within(row('/reply')).queryByText(/^Switched on/)).toBeNull()
-    fireEvent.click(within(row('/reply')).getByRole('link', { name: 'GitHub replies' }))
+    fireEvent.click(within(row('/reply')).getByRole('link', { name: 'switch off that plugin' }))
     expect(host.openSettings).toHaveBeenCalledWith('plugins', 'p1')
     expect(disabled(within(row('/reply')).getByRole('button', { name: 'Edit /reply', hidden: true }))).toBe(false)
   })

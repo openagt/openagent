@@ -565,15 +565,15 @@ function SwitchedOn({ host, project, at, agent, words }: { host: ModuleHost; pro
   )
 }
 
-/** Why a row has no switch: it comes and goes with its plugin, whose own switch the link opens. */
-function WithPlugin({ host, project, plugin }: { host: ModuleHost; project: UiProject; plugin: string }) {
+/** Why a row has no switch, and how to disable it: it comes and goes with its plugin, whose own switch the link opens. Wrapped whole on a phone, never cut: its end is the way out. */
+function WithPlugin({ host, project, title, plugin }: { host: ModuleHost; project: UiProject; title: string; plugin: string }) {
   return (
-    <span>
-      On while the plugin{' '}
+    // Beside its dot's 16 px, so the lines it wraps to stand under its first.
+    <span className="inline-block max-w-[calc(100%-1rem)] align-top whitespace-normal">
+      On while the plugin {plugin} is on: to disable {title},{' '}
       <a href={host.settingsHref(PLUGINS_SETTINGS, project.id)} onClick={inPlace(() => host.openSettings(PLUGINS_SETTINGS, project.id))} className="focus-ring relative rounded-sm underline underline-offset-2 hover:text-foreground after:absolute after:-inset-y-1.5 after:inset-x-0">
-        {plugin}
-      </a>{' '}
-      is on
+        switch off that plugin
+      </a>
     </span>
   )
 }
@@ -605,7 +605,7 @@ function Stands({ host, project, scheduled, stopped }: { host: ModuleHost; proje
             <CodeWords text={decision} />
           </span>
         ),
-        scheduled.withPlugin !== undefined && <WithPlugin host={host} project={project} plugin={scheduled.withPlugin} />,
+        scheduled.withPlugin !== undefined && <WithPlugin host={host} project={project} title={rowTitle(scheduled)} plugin={scheduled.withPlugin} />,
         scheduled.withPlugin === undefined && switcher !== undefined && <SwitchedOn host={host} project={project} at={scheduled.switchedOn!.at} agent={scheduled.switchedOn!.by?.agent} words={switcher} />,
         pace(scheduled),
         saysAtOnce(scheduled) && atOnceWords(atOnce(scheduled)),
