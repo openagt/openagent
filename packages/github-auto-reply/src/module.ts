@@ -10,11 +10,10 @@ import { join } from 'node:path'
 import { handWhileWorking, listSessions, lockHolder, readyToRun, sessionIdFrom, startResume, startSession, wholeDiary, workingCard, type SpawnedResume, type SpawnedSession } from '@openagt/sessions'
 import type { SkillsPlugin } from '@openagt/skills/plugin'
 import { isPidAlive } from '@openagt/agent-driver'
-import { repositoryAddress } from '@openagt/git'
 import { accountLogins, accountsRoot, ghAs, nodeGhRunner, peopleLogins } from '@openagt/github'
 import type { GithubPlugin } from '@openagt/github/plugin'
 import { calledHere, runsHere } from './accounts-here.js'
-import { AUTO_REPLY, countsAfter, OTHER_REPOS } from './auto-reply.js'
+import { countsAfter, followUpsIn } from './auto-reply.js'
 import { listSessionsOnIssues } from './issues.js'
 import { REPLY, forgetLooks } from './replies.js'
 import { OWED_ENV, owedForPath, owedPath, takeOwed } from './owed.js'
@@ -73,17 +72,6 @@ async function everySession(app: AppContext): Promise<PlacedSession[]> {
   return each.flat()
 }
 
-/**
- * After when the commits pushed on `repo`, `owner/name`, which no project here with the plugin on reads, count, epoch ms: as a person
- * set it for the repos that are no project's; never on a project's with the plugin off.
- */
-async function commitsAfter(app: AppContext, repo: string): Promise<number> {
-  const projects = await app.settings.get(PROJECTS).catch((): { path: string }[] => [])
-  const addresses = await Promise.all(projects.map(project => repositoryAddress(project.path)))
-  if (addresses.includes(`github.com/${repo.toLowerCase()}`)) return Infinity
-  return countsAfter('commits', (await app.settings.get(AUTO_REPLY))[OTHER_REPOS] ?? {})
-}
-
 /** The watcher's hands on this computer: its accounts' notifications, and its sessions, of every project and none. */
 export function unheardDeps(app: AppContext): UnheardDeps {
   const home = sessionsHome()
@@ -92,7 +80,7 @@ export function unheardDeps(app: AppContext): UnheardDeps {
     agents: () => accountLogins(accountsRoot()),
     people: () => peopleLogins(),
     covered: () => coveredBy(app),
-    commitsAfter: repo => commitsAfter(app, repo),
+    commitsAfter: async () => countsAfter((await followUpsIn(app.settings)).commits),
     ghAs: login => ghAs(login, { gh, cwd: homedir(), env: process.env }),
     calledAs: (writer, named) => calledHere(app.settings, writer, named),
     sessions: () => everySession(app),
@@ -155,8 +143,8 @@ export function unheardLifecycle(look: (app: AppContext) => Promise<void> = app 
  * maintainer's comment, a red check or a conflict answers it, and one whose pull request is merged goes on. Where its Enabled row is on, the
  * project's sessions get its skill, whose front matter is the automation; the automation's check is this
  * package's command, `github-auto-reply replies`, which also has an agent answer each new issue and discussion someone who can write to
- * the project opened (#2588), as a call of theirs, its 👀 put as the check sees it, on its opener's comments in it too. What nobody
- * asks for in words waits for a person to switch it on, in each repo (Settings › Auto reply, `auto-reply.ts`, #3467). What the check keeps in a project's clone goes
+ * the project opened (#2588), as a call of theirs, its 👀 put as the check sees it, on its opener's comments in it too, in
+ * each repo where a person switched that on (Settings › Auto reply, `auto-reply.ts`, #3467). What the check keeps in a project's clone goes
  * when the project is removed. A session's page shows what it owes on GitHub (`./dashboard`).
  * While it is on in some project, a ping of one of its agent accounts by one of this OpenAgent's
  * people on any other repository starts a session with no project for it (`unheard.ts`, #2758), as does
@@ -166,7 +154,7 @@ export function unheardLifecycle(look: (app: AppContext) => Promise<void> = app 
 export default defineModule<SessionPlugin & GithubPlugin & SkillsPlugin & UiPlugin>({
   name: PLUGIN,
   // Its skill's automation comes with the plugin (`with-plugin`): on wherever the plugin is, with no switch of its own.
-  plugin: { scope: 'project', label: 'GitHub replies', about: "Lets agents answer your mentions and comments on GitHub. In the repos you turn on in Settings › Auto reply, also new issues and discussions, and failed checks and conflicts of their pull requests." },
+  plugin: { scope: 'project', label: 'GitHub replies', about: "Lets agents answer your mentions and comments on GitHub, and continue their pull requests after failed checks and conflicts. In the repos you turn on in Settings › Auto reply, they also answer new issues and discussions." },
   ui: { lifecycle: { ...unheardLifecycle(), projectRemoved: project => forgetLooks(project.dir) } },
   skills: {
     // Its command is the check's, by name: on the PATH of the check and of the session.

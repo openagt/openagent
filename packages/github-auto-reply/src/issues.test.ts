@@ -9,7 +9,7 @@ import type { SessionCard } from '@openagt/sessions'
 import { ISSUES_READ_EVERY_MS, listNewThreads as listNewThreadsOf, listSessionsOnIssues, newThreads as newThreadsOf, newThreadsArgs, sessionsOnIssues, writesArgs } from './issues.js'
 import { readOwed } from './owed.js'
 import { seenArgs } from './replies.js'
-import type { AutoReply } from './auto-reply.js'
+import type { RepoReply } from './auto-reply.js'
 
 // The new issues an agent answers (#2588): opened since the automation was switched on, and none that a
 // session, an agent or a maintainer has already taken.
@@ -398,7 +398,7 @@ test("auto reply starts a session for the issues people open, the ones agents op
     },
   }
   const asked: string[] = []
-  const started = async (autoReply: AutoReply) => {
+  const started = async (autoReply: RepoReply) => {
     const found = await listNewThreads('/repo', memorySettings(), { since: SINCE, gh: async args => (asked.push(args[1]!), JSON.stringify(output)), sessions: async () => [], agents: () => ['octo-agent', 'suleimansh'], people: async () => ['suleimansh'], calledAs: async () => undefined, adder: async () => undefined, runsAs: () => 'octo-agent', autoReply: async () => autoReply })
     return numbers(found).sort()
   }

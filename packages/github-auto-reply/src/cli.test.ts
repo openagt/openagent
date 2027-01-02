@@ -73,7 +73,7 @@ test('replies --since lists the new issues an agent answers too, after the calls
     const git = nodeGitRunner()
     await git(['init', '-q'], dir)
     await git(['remote', 'add', 'origin', 'git@github.com:O/r.git'], dir)
-    await createPlugins([]).settings.set(AUTO_REPLY, { 'github.com/o/r': { on: '2026-10-01T00:00:00Z' } })
+    await createPlugins([]).settings.set(AUTO_REPLY, { repos: { 'github.com/o/r': { on: '2026-10-01T00:00:00Z' } }, followUps: {} })
     asked.length = 0
     const listed = await look()
     assert.deepEqual([listed.code, listed.out], [0, [{ for: 'https://github.com/o/r/issues/9', text: 'A new issue: #9, "Issue 9" (https://github.com/o/r/issues/9), opened by @dani, who can write to the project.', by: 'dani', guest: true }]])

@@ -17,7 +17,7 @@ import { Inbox, KEPT_MS, type KeptInbox, type Word } from './inbox.js'
 import { idsIn, listedSince, placeOf, type Listed, type Place } from './listed.js'
 import { COMMENT_MARK, accountLogins, accountsRoot, and, branchesWorked, commentText, copyBranches, nodeGhRunner, peopleLogins, pushFork, conflictLine, redChecksLine, type GhRunner } from '@openagt/github'
 import { calledHere, runsHere } from './accounts-here.js'
-import { autoReplyIn, countsAfter, type AutoReply } from './auto-reply.js'
+import { countsAfter, followUpsIn, type Boxes, type FollowUp } from './auto-reply.js'
 
 /**
  * What came on the project's open issues and pull requests for this computer's agents (#2042), and
@@ -174,9 +174,9 @@ import { autoReplyIn, countsAfter, type AutoReply } from './auto-reply.js'
  *   someone closes an issue, asks nothing). Not when a session of another computer is linked there, which
  *   hears it, nor for words over a day old ({@link LOST_MS}). A session that only opened an issue does not
  *   work on it.
- * What nobody asked for counts only where a person switched it on, repo by repo (Settings › Auto reply, `auto-reply.ts`, #3467), and
- * only what came since: the red checks, the conflict, the commits and the merge of an agent's own pull request, each with its
- * box, and the new issues and discussions. The rest is left out as it is read, so it wakes nobody. A person's words always count.
+ * What nobody asked for has boxes in Settings › Auto reply (`auto-reply.ts`, #3467): the red checks, the conflict, the commits and
+ * the merge of an agent's own pull request one each, for all repos, ticked at first; the new issues and discussions in each repo,
+ * once a person switches it on there. What has its box unticked is left out as it is read, so it wakes nobody. A person's words always count.
  * Every comment is a row of the inbox (`inbox.ts`, #3044) before any of this is decided, and stays there until a session has it and
  * it has its 👀, or it is for no agent, and why ({@link undecided}). So what is new for a session is what no session has, on a thread the
  * session took part in when it was written, though the session's window began after it (#3040): a comment written a moment before a
@@ -267,8 +267,8 @@ interface Looked {
   openers?: Record<string, string>
   /** From when a merge wakes its session, epoch ms: the first look. Those before it are past. */
   mergesFrom?: number
-  /** Auto reply in the repo, as it was: what waits for a session is read again once a person changes it. */
-  autoReply?: AutoReply
+  /** The boxes of agents' pull requests, as they were: what waits for a session is read again once a person changes one. */
+  followUps?: Boxes<FollowUp>
   /** Every comment and what became of it, and from when the next whole read asks what changed ({@link listedSince}): none before the first. */
   inbox?: KeptInbox & { listed: number }
 }
@@ -545,7 +545,7 @@ export interface Came {
   /** The OpenAgent account a call named, by its login: the one a session started for it works as. */
   named?: string
   /** What nobody asked for, by its box in Settings › Auto reply: none for a person's words. */
-  trigger?: 'checks' | 'conflicts' | 'commits' | 'merges'
+  followUp?: FollowUp
   /** The pull request's merge, and who pressed merge, by GitHub login: none when GitHub merged it once its checks passed. */
   merge?: { pressedBy?: string }
   /** A thread's own text as someone edited it, calling no agent: it replaces the one the session read. */
@@ -839,7 +839,7 @@ function pullRequestOf(pr: Node, called: readonly string[], agents: readonly str
   const broken = [...red, ...baseGreen(red, baseName, moved, (tip?.['statusCheckRollup'] as Node | null | undefined)?.['state'], pr)]
   // A conflict is the last commit's: the base branch moving again is the same conflict, handed once (#2885).
   const head = text(last?.['oid'])
-  if (pr['mergeable'] === 'CONFLICTING' && moved) broken.push({ trigger: 'conflicts', at: moved, line: conflictLine(baseName), short: `#${pr.number} conflicts with ${baseName}, which moved since.`, url: pr.url, ...(head !== undefined ? { key: `conflict ${head}` } : {}) })
+  if (pr['mergeable'] === 'CONFLICTING' && moved) broken.push({ followUp: 'conflicts', at: moved, line: conflictLine(baseName), short: `#${pr.number} conflicts with ${baseName}, which moved since.`, url: pr.url, ...(head !== undefined ? { key: `conflict ${head}` } : {}) })
   const pushed = nodes(pr['recent']).flatMap(node => pushedBy(node, pr.number, agents))
   const from = text((pr['headRepository'] as Node | null | undefined)?.['nameWithOwner'])
   const another = pr['isCrossRepository'] === true && (fork === undefined || from?.toLowerCase() !== fork.toLowerCase())
@@ -860,7 +860,7 @@ function mergeOf(pr: Node & { number: number; url: string }, agents: readonly st
   const who = text((pr['mergedBy'] as Node | null | undefined)?.['login'])
   const pressed = who !== undefined && !pr['autoMergeRequest'] ? { pressedBy: who } : {}
   const line = who !== undefined ? `@${who} merged it.` : 'It was merged.'
-  return { merged: { trigger: 'merges', at, line, short: `#${pr.number} was merged.`, url: pr.url, ...(who !== undefined && !agents.some(agent => sameLogin(agent, who)) ? { by: who } : {}), merge: pressed, key: `merged #${pr.number}` } }
+  return { merged: { followUp: 'merges', at, line, short: `#${pr.number} was merged.`, url: pr.url, ...(who !== undefined && !agents.some(agent => sameLogin(agent, who)) ? { by: who } : {}), merge: pressed, key: `merged #${pr.number}` } }
 }
 
 /**
@@ -873,7 +873,7 @@ function baseGreen(red: readonly Came[], base: string, moved: string | undefined
   if (red.length === 0 || moved === undefined || state !== 'SUCCESS') return []
   const ended = red.map(r => r.at).reduce((a, b) => (Date.parse(b) > Date.parse(a) ? b : a))
   if (Date.parse(moved) <= Date.parse(ended)) return []
-  return [{ trigger: 'checks', at: moved, line: baseGreenLine(base), short: `${base} passes its checks now; #${pr.number}'s are red.`, url: pr.url, key: `green ${red.map(keyOf).sort().join(' ')}` }]
+  return [{ followUp: 'checks', at: moved, line: baseGreenLine(base), short: `${base} passes its checks now; #${pr.number}'s are red.`, url: pr.url, key: `green ${red.map(keyOf).sort().join(' ')}` }]
 }
 
 /** What a session is told once the base branch passes its checks after its own failed. */
@@ -913,7 +913,7 @@ function redChecks(contexts: readonly Node[], number: number): Came[] {
     const names = and(red.map(r => `"${r.name}"`))
     const line = redChecksLine(red)
     const short = `The check${red.length === 1 ? '' : 's'} ${names} failed on #${number}.`
-    return { trigger: 'checks', at, line, short, ...(url !== undefined ? { url } : {}) }
+    return { followUp: 'checks', at, line, short, ...(url !== undefined ? { url } : {}) }
   })
 }
 
@@ -954,12 +954,12 @@ function pushedBy(node: Node, number: number, agents: readonly string[]): Came[]
   const who = wrote ?? (committed !== WEB_FLOW ? committed : undefined)
   if (who === undefined) return []
   const headline = text(commit['messageHeadline']) ?? ''
-  return [{ at, line: `@${who} pushed ${sha} "${headline}" (${url})`, short: `@${who} pushed ${sha} to #${number}: ${headline}`, url, by: who, trigger: 'commits' }]
+  return [{ at, line: `@${who} pushed ${sha} "${headline}" (${url})`, short: `@${who} pushed ${sha} to #${number}: ${headline}`, url, by: who, followUp: 'commits' }]
 }
 
-/** `thread` with what reaches an agent with nobody asking, its red checks, its conflict, its commits and its merge, only as far as `autoReply` has it. */
-function withAutoReply({ broken, pushed, merged, ...thread }: Thread, autoReply: AutoReply): Thread {
-  const counts = (came: Came): boolean => came.trigger === undefined || Date.parse(came.at) > countsAfter(came.trigger, autoReply)
+/** `thread` with what reaches an agent with nobody asking, its red checks, its conflict, its commits and its merge, only as far as `boxes` have it. */
+function withFollowUps({ broken, pushed, merged, ...thread }: Thread, boxes: Boxes<FollowUp>): Thread {
+  const counts = (came: Came): boolean => came.followUp === undefined || Date.parse(came.at) > countsAfter(boxes[came.followUp])
   return { ...thread, broken: broken.filter(counts), pushed: pushed.filter(counts), ...(merged !== undefined && counts(merged) ? { merged } : {}) }
 }
 
@@ -1488,7 +1488,7 @@ function tellSession(thread: Thread, session: Ran, came: Came[], { forIt, since,
   // Woken, it hears what the other agents wrote there since its last turn began, which wakes nobody (#2725).
   const notes = session.running ? [] : notesOf(thread.replies, account, session.turnStartedAt ?? since)
   const noted = notes.length > 0 ? [`Other agents wrote there since your last turn began (the last ${NOTES_LIMIT} at most, each by its first line):\n${notes.join('\n')}\n\n${OTHER_AGENTS_NOTES}`] : []
-  const after = [...(came.some(c => c.trigger === 'merges') ? [MERGED_LINE] : []), ...(came.some(c => c.trigger === 'commits') ? [REVIEW_LINE] : []), ...(forIt.some(c => c.edit) ? [EDITED_TEXT] : []), ...(forIt.some(maybe) ? [MAYBE_NOT_FOR_YOU] : []), ...(forIt.length < came.length ? [ADDRESSED_TO_OTHERS] : []), ...noted]
+  const after = [...(came.some(c => c.followUp === 'merges') ? [MERGED_LINE] : []), ...(came.some(c => c.followUp === 'commits') ? [REVIEW_LINE] : []), ...(forIt.some(c => c.edit) ? [EDITED_TEXT] : []), ...(forIt.some(maybe) ? [MAYBE_NOT_FOR_YOU] : []), ...(forIt.length < came.length ? [ADDRESSED_TO_OTHERS] : []), ...noted]
   return { session: session.id, ...words, text: [words.text, ...after].join('\n\n'), since, ...(session.as !== undefined ? { as: session.as } : {}), ...onePersons(forIt.length > 0 ? forIt : came), ...(session.running ? { hand: true as const } : {}) }
 }
 
@@ -1568,7 +1568,7 @@ async function readLooked(path: string | undefined): Promise<Looked> {
     etags: typeof read.etags === 'object' && read.etags !== null ? read.etags : {},
     ...(typeof read.wholeAt === 'number' ? { wholeAt: read.wholeAt } : {}),
     ...(typeof read.mergesFrom === 'number' ? { mergesFrom: read.mergesFrom } : {}),
-    ...(typeof read.autoReply === 'object' && read.autoReply !== null ? { autoReply: read.autoReply } : {}),
+    ...(typeof read.followUps === 'object' && read.followUps !== null ? { followUps: read.followUps } : {}),
     ...(typeof read.open?.issues === 'number' && typeof read.open.prs === 'number' ? { open: { issues: read.open.issues, prs: read.open.prs } } : {}),
     ...(handed.length > 0 ? { handed } : {}),
     ...(given.length > 0 ? { given } : {}),
@@ -1923,8 +1923,8 @@ export async function listReplies(
     cache?: string
     since?: string
     calledAs?: (writer: string, named?: string) => Promise<string | undefined>
-    /** Auto reply in the project's repo. */
-    autoReply?: () => Promise<AutoReply>
+    /** The boxes of agents' pull requests. */
+    followUps?: () => Promise<Boxes<FollowUp>>
     /** The account sessions use, which a session whose record names none worked as. */
     runsAs?: () => string | undefined | Promise<string | undefined>
     /** OpenAgent's GitHub accounts, by login: a maintainer who names one calls the agent, unless it is a person's own. */
@@ -2026,8 +2026,8 @@ export async function listReplies(
   const see = (ids: readonly string[], as: string | undefined): Promise<void> => inbox.see(ids, as, put, now, log)
   await inbox.seeAgain(put, now, log)
   const etags: Looked['etags'] = {}
-  const autoReply = await (deps.autoReply ?? (() => autoReplyIn(repo, plugins.settings)))()
-  let changed = started || looked.inbox === undefined || inbox.eager(now) || !isDeepStrictEqual(autoReply, looked.autoReply ?? {})
+  const followUps = await (deps.followUps ?? (() => followUpsIn(plugins.settings)))()
+  let changed = started || looked.inbox === undefined || inbox.eager(now) || !isDeepStrictEqual(followUps, looked.followUps ?? {})
   for (const what of Object.keys(CHANGED) as (keyof typeof CHANGED)[]) {
     const asked = await changedSince(gh, repo, CHANGED[what], looked.etags[what])
     if (asked.etag !== undefined) etags[what] = asked.etag
@@ -2083,7 +2083,7 @@ export async function listReplies(
   const placing = { now, agents: callable(agents, people), runsAs, diary: deps.diary ?? ((card: SessionCard) => wholeDiary(dirOf(card.id), card.id)), dashboard }
   // A merge from before the first look, or over a day old, as while the computer was away, wakes nobody.
   const mergesFrom = looked.mergesFrom ?? now
-  const heard = parsed.map(({ merged, ...thread }): Thread => (merged !== undefined && Date.parse(merged.at) > Math.max(mergesFrom, now - LOST_MS) ? { ...thread, merged } : thread)).map(thread => withAutoReply(thread, autoReply))
+  const heard = parsed.map(({ merged, ...thread }): Thread => (merged !== undefined && Date.parse(merged.at) > Math.max(mergesFrom, now - LOST_MS) ? { ...thread, merged } : thread)).map(thread => withFollowUps(thread, followUps))
   const { threads, openers } = await placed(heard, cards, looked.openers ?? {}, placing)
   // Every comment there is in the inbox before anything is decided of it.
   const words = new Map(threads.flatMap(thread => {
@@ -2236,7 +2236,7 @@ export async function listReplies(
       ...(a.wake !== undefined ? { wake: a.wake } : {}),
     }),
   )
-  await writeLooked(cache, { etags, wholeAt: now, mergesFrom, autoReply, ...(openNow !== undefined ? { open: openNow } : {}), ...(handed.length > 0 ? { handed } : {}), ...(given.length > 0 ? { given } : {}), ...(discussions.length > 0 ? { discussions } : {}), ...(discussionsOn ? { discussionsOn } : {}), ...(elsewhere.length > 0 ? { elsewhere } : {}), ...(Object.keys(openers).length > 0 ? { openers } : {}), inbox: { ...inbox.kept(now, log), listed: lists?.to ?? now } })
+  await writeLooked(cache, { etags, wholeAt: now, mergesFrom, followUps, ...(openNow !== undefined ? { open: openNow } : {}), ...(handed.length > 0 ? { handed } : {}), ...(given.length > 0 ? { given } : {}), ...(discussions.length > 0 ? { discussions } : {}), ...(discussionsOn ? { discussionsOn } : {}), ...(elsewhere.length > 0 ? { elsewhere } : {}), ...(Object.keys(openers).length > 0 ? { openers } : {}), inbox: { ...inbox.kept(now, log), listed: lists?.to ?? now } })
   return told
 }
 

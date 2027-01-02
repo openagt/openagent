@@ -6,7 +6,7 @@ import { accountLogins, accountsRoot, adderOf, nodeGhRunner, peopleLogins, type 
 import type { Settings } from '@openagt/plugins'
 import { isAgentLogin } from '@openagt/team'
 import { calledHere, runsHere } from './accounts-here.js'
-import { autoReplyIn, countsAfter, type AutoReply, type Trigger } from './auto-reply.js'
+import { autoReplyIn, startsAfter, type New, type RepoReply } from './auto-reply.js'
 import { MAINTAINERS, agentSigned, callIn, callable, changedSince, issueEyesArgs, issueOpener, lastDiscussion, lookedPath, seenArgs, toSomeoneElse, type Owing } from './replies.js'
 import { owe, owedForPath, updateOwed } from './owed.js'
 
@@ -72,9 +72,6 @@ import { owe, owedForPath, updateOwed } from './owed.js'
  * An issue one of OpenAgent's accounts opened is whoever's added the account ({@link adderOf}), its
  * session's record naming the account; the scheduler's own when nobody is known (#3199).
  */
-
-/** What starts a session as someone opens it. */
-type Opened = Extract<Trigger, 'issues' | 'agentIssues' | 'discussions'>
 
 /** How many of the issues, and of the discussions, opened last a look reads: more than open in the seconds between two looks. */
 export const ISSUES_LIMIT = 20
@@ -206,7 +203,7 @@ const takenElsewhere = (issue: Node, url: string, ours: readonly string[], whose
  * is still to be asked), none a session of `cards` is for, nor one that calls the agent, that an agent answered or took, or that a maintainer other than its opener commented on, or its opener called the agent in. `agents` are OpenAgent's GitHub accounts, by login; `people`, the logins of this OpenAgent's people;
  * `ours`, the 👀 this check put itself ({@link eyeOf}), which take nothing. Each with the comments its opener wrote in it.
  */
-export function newThreads(output: unknown, cards: readonly SessionCard[], after: Readonly<Record<Opened, number>>, agents: readonly string[] = [], people: readonly string[] = [], ours: readonly string[] = []): FoundThread[] {
+export function newThreads(output: unknown, cards: readonly SessionCard[], after: Readonly<Record<New, number>>, agents: readonly string[] = [], people: readonly string[] = [], ours: readonly string[] = []): FoundThread[] {
   const repository = ((output as Node | null)?.['data'] as Node | null | undefined)?.['repository'] as Node | null | undefined
   const taken = new Set(cards.flatMap(card => (typeof card.caller?.['for'] === 'string' ? [card.caller['for']] : [])))
   // GitHub lists the newest first; the scheduler gives the next free session to the first (#3090).
@@ -307,7 +304,7 @@ export async function listNewThreads(
     /** Where the looks' cache is: the clone's `.git` folder's, else none. */
     cache?: string
     /** Auto reply in the project's repo. */
-    autoReply?: () => Promise<AutoReply>
+    autoReply?: () => Promise<RepoReply>
     /** The discussion that changed last, as the reply look found it ({@link lastDiscussion}). */
     lastDiscussion?: () => Promise<string | undefined>
     /** Where what a session started for an issue will owe waits, by the issue's address and the account it works as, until the session takes it as it starts. */
@@ -317,7 +314,7 @@ export async function listNewThreads(
   const gh = deps.gh ?? nodeGhRunner()
   const now = (deps.now ?? Date.now)()
   const autoReply = await (deps.autoReply ?? (() => autoReplyIn(repo, settings)))()
-  const afterFor = (opened: Opened): number => Math.max(Date.parse(deps.since), countsAfter(opened, autoReply))
+  const afterFor = (box: New): number => Math.max(Date.parse(deps.since), startsAfter(box, autoReply))
   const after = { issues: afterFor('issues'), agentIssues: afterFor('agentIssues'), discussions: afterFor('discussions') }
   // Where nothing that is opened starts a session, GitHub is asked nothing.
   if (Object.values(after).every(from => from === Infinity)) return []

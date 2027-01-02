@@ -58,7 +58,7 @@ import { owe, readOwed, updateOwed } from './owed.js'
  * The commits OpenAgent's people push to an open pull request the account opened reach its session too, which reviews them, as
  * on a project's repository (#3484: brillout's commit on json-serializer#30 got no review). Whose a commit is, is who pushed it,
  * as GitHub's activity of the branch says: anyone can write a commit under another's name. A commit takes no 👀 and is owed
- * nothing. Their reviews start off, as all that nobody asks for (Settings › Auto reply, "Other repos", #3467). Nobody asked for one in words, so it resumes an ended session only when one may go on by itself: the plugins
+ * nothing. A person can switch these reviews off, for all repos (Settings › Auto reply, #3467). Nobody asked for one in words, so it resumes an ended session only when one may go on by itself: the plugins
  * that limit automations, automation-usage-limit among them, hold it back until then (#3468). It starts no session.
  *
  * Issues, pull requests and discussions: their conversation, a pull request's reviews and line
@@ -163,8 +163,8 @@ export interface UnheardDeps {
   people: () => Promise<readonly string[]>
   /** The repositories, `owner/name`, that a project of this computer reads for replies: left to that check. */
   covered: () => Promise<readonly string[]>
-  /** After when the commits pushed to an agent's pull request on `repo`, `owner/name`, count, epoch ms: never until a person switched it on. */
-  commitsAfter: (repo: string) => Promise<number>
+  /** After when the commits pushed to an agent's pull request count, epoch ms: never once a person switched their reviews off. */
+  commitsAfter: () => Promise<number>
   /** `gh` as the account `login`. */
   ghAs: (login: string) => Promise<GhRunner>
   /** The account the call of `writer` naming `named` works as, on a team the caller's to call; none when it is not theirs. */
@@ -310,7 +310,7 @@ async function readPushed(gh: GhRunner, { repo, number }: Subject, url: string, 
 }
 
 /** The issue or pull request `number` of `repo` as `account` reads it: its text, its comments since `since`, a pull request's line comments and reviews, and the commits pushed to an open one it opened. */
-async function readIssue(gh: GhRunner, account: string, subject: Subject, since: string, people: readonly string[], agents: readonly string[], commitsAfter: (repo: string) => Promise<number>): Promise<Read> {
+async function readIssue(gh: GhRunner, account: string, subject: Subject, since: string, people: readonly string[], agents: readonly string[], commitsAfter: () => Promise<number>): Promise<Read> {
   const { repo, number } = subject
   const thread = JSON.parse(await gh(['api', `repos/${repo}/issues/${number}`], homedir())) as Node
   const read = async (path: string, ...every: string[]): Promise<Node[]> => {
@@ -328,7 +328,7 @@ async function readIssue(gh: GhRunner, account: string, subject: Subject, since:
   const opened = openedAs(account, thread, [url])
   const over = thread['state'] === 'closed'
   let unread: string | undefined
-  const after = pull && !over && opened.opened !== undefined ? await commitsAfter(repo) : Infinity
+  const after = pull && !over && opened.opened !== undefined ? await commitsAfter() : Infinity
   const pushed = after === Infinity ? [] : await readPushed(gh, subject, url, new Date(Math.max(Date.parse(since), after)).toISOString(), people, agents).catch((err: unknown) => ((unread = errorMessage(err)), []))
   return {
     on: { repo, number, url, kind: pull ? 'pull request' : 'issue' },
@@ -463,7 +463,7 @@ function subjectAt(url: string): Subject | undefined {
   return place !== undefined && repo !== undefined ? { repo, number: place.number, discussion: place.kind === 'discussion' } : undefined
 }
 
-const readAs = (gh: GhRunner, account: string, subject: Subject, since: string, people: readonly string[], agents: readonly string[], commitsAfter: (repo: string) => Promise<number>): Promise<Read | undefined> =>
+const readAs = (gh: GhRunner, account: string, subject: Subject, since: string, people: readonly string[], agents: readonly string[], commitsAfter: () => Promise<number>): Promise<Read | undefined> =>
   subject.discussion ? readTalk(gh, account, subject) : readIssue(gh, account, subject, since, people, agents, commitsAfter)
 
 /** The words of OpenAgent's `people` on a thread read as `account`, written after `since`. */

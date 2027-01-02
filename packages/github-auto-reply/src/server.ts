@@ -1,6 +1,6 @@
 import { projectSessions } from '@openagt/sessions'
 import { act, read, type RpcHost } from '@openagt/ui/rpc'
-import { AUTO_REPLY, changedAt, OTHER_REPOS, TRIGGERS, type AutoReplies, type AutoReplyChange } from './auto-reply.js'
+import { AUTO_REPLY, changedAt, FOLLOW_UPS, NEW, type AutoReply, type AutoReplyChange } from './auto-reply.js'
 import { owedPath, readOwed, type OwedLine } from './owed.js'
 
 // github-auto-reply's server part (`@openagt/ui/rpc`): what a session's page reads of what its
@@ -14,20 +14,17 @@ export const owed = read(async (host: RpcHost, input: { sessionId: string }): Pr
   return readOwed(owedPath(host.root, input.sessionId))
 })
 
-/** Auto reply in each repo, as people set it on this computer. */
-export const autoReplies = read((host: RpcHost, _input: object): Promise<AutoReplies> => host.settings.get(AUTO_REPLY))
+/** Auto reply, as people set it on this computer. */
+export const autoReply = read((host: RpcHost, _input: object): Promise<AutoReply> => host.settings.get(AUTO_REPLY))
 
 /** Saves go one at a time: each is written beside the ones there. */
 let last: Promise<unknown> = Promise.resolve()
 
-/** Change auto reply in `repo`, a project's own, by its address, or {@link OTHER_REPOS}. */
-export const saveAutoReply = act(async (host: RpcHost, { repo, trigger, on }: AutoReplyChange & { repo: string }): Promise<null> => {
-  const known = repo === OTHER_REPOS ? trigger === undefined : (await host.projects()).some(project => project.remote === repo) && (trigger === undefined || TRIGGERS.includes(trigger))
-  if (!known || typeof on !== 'boolean') throw new Error('Auto reply has no such repo or box.')
-  const save = async (): Promise<void> => {
-    const saved = await host.settings.get(AUTO_REPLY)
-    await host.settings.set(AUTO_REPLY, { ...saved, [repo]: changedAt(new Date().toISOString(), saved[repo] ?? {}, { ...(trigger !== undefined ? { trigger } : {}), on }) })
-  }
+/** Change auto reply: a box of agents' pull requests, or a project's own repo, by its address, or a box of it. */
+export const saveAutoReply = act(async (host: RpcHost, change: AutoReplyChange): Promise<null> => {
+  const known = 'followUp' in change ? FOLLOW_UPS.includes(change.followUp) : (await host.projects()).some(project => project.remote === change.repo) && (change.box === undefined || NEW.includes(change.box))
+  if (!known || typeof change.on !== 'boolean') throw new Error('Auto reply has no such repo or box.')
+  const save = async (): Promise<void> => host.settings.set(AUTO_REPLY, changedAt(new Date().toISOString(), await host.settings.get(AUTO_REPLY), change))
   await (last = last.then(save, save))
   return null
 })

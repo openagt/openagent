@@ -9,8 +9,8 @@ schedule:
   when: github-auto-reply replies --since "$SWITCHED_ON"
   check-every: 15s
   signal: github-auto-reply signal
-  description: Answer maintainers' comments on GitHub, and in the repos switched on in Settings › Auto reply, new issues and discussions, and agents' pull requests that fail a check, conflict or merge.
-  waits-for: when a maintainer writes to an agent, and with auto reply on, when a maintainer opens an issue or a discussion, or an agent's pull request fails a check, conflicts or merges
+  description: Answer maintainers' comments on GitHub, keep agents' pull requests free of failing checks and conflicts, and in the repos switched on in Settings › Auto reply, answer new issues and discussions.
+  waits-for: when a maintainer writes to an agent, or an agent's pull request fails a check, conflicts or merges, and with auto reply on, when a maintainer opens an issue or a discussion
   finishes: Depends on the session it answers.
 ---
 
@@ -40,7 +40,7 @@ For each other call, comment or review: do what it asks, answer it, or leave it,
 
 Answer each one where it was written, so its writer reads the answer there: a line comment (one said as on a file and a line) with a reply in its own thread, as your git host skill's comment command says, by the line comment's address as it is given below; a discussion's comment, or a reply to one, with a reply in its thread, by its address as it is given below, as the same command says; a comment or a review with a comment on the pull request or the issue.
 
-Never wait for the checks of your pull request on the project's repository, not in the background either: once your work is pushed and your answers are posted, end your turn, saying which checks still run. OpenAgent wakes you when one turns red, when the pull request conflicts with its base branch, and once it is merged, each where a person has auto reply on for it; where they have not, they look after it. Only a few sessions answer GitHub at once: one that waits for its checks keeps a new issue or a call waiting. The one exception is failed jobs you re-ran, as said below. On another repository nothing wakes you for its checks: wait for them there.
+Never wait for the checks of your pull request on the project's repository, not in the background either: once your work is pushed and your answers are posted, end your turn, saying which checks still run. OpenAgent wakes you when one turns red, when the pull request conflicts with its base branch, and once it is merged, each unless a person switched it off in Settings › Auto reply: then they look after it. Only a few sessions answer GitHub at once: one that waits for its checks keeps a new issue or a call waiting. The one exception is failed jobs you re-ran, as said below. On another repository nothing wakes you for its checks: wait for them there.
 
 A red check: your pull request is yours until its checks are green. Read why it failed (`github check-log <its address>`). One your change made red: fix it and push. One that fails for a reason outside your change (a flaky test, the runner): re-run its failed jobs once, `gh run rerun <run id> --failed`, the run id in its address (`…/actions/runs/<run id>/job/…`), and wait for them: `gh run watch <run id> --exit-status`. Green, you are done. Red again: fix its cause and push, or, where you cannot, leave it for a person.
 
