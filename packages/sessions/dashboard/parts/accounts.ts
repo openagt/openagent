@@ -6,7 +6,7 @@ import { keptOutWords, useAllAccounts } from '../accounts.js'
 import { ClaudeLogo, CodexLogo } from '../logos.js'
 
 // The coding agents' accounts with how much of each is left, for another package's page about them
-// (Settings › Usage limit). The Overview's and Settings' own card of them is `AccountsCard`.
+// (Settings › Automation usage limit). The Overview's and Settings' own card of them is `AccountsCard`.
 
 /** A coding agent's account, as {@link useCodingAgentAccounts} lists it. */
 export interface CodingAgentAccount {

@@ -29,7 +29,7 @@ const account = (list: 'claude' | 'codex', name: string, left?: number, days = 3
 
 const openSettings = vi.fn()
 
-/** Settings › Usage limit on a server part that keeps `saved`, and answers each save by `answer` where it is given. */
+/** Settings › Automation usage limit on a server part that keeps `saved`, and answers each save by `answer` where it is given. */
 function show(saved: SavedLimits = {}, answer?: () => ModuleCallResult) {
   let kept = saved
   const callComputer = vi.fn(async (name: string, input: object): Promise<ModuleCallResult> => {
@@ -40,7 +40,7 @@ function show(saved: SavedLimits = {}, answer?: () => ModuleCallResult) {
     kept = { ...kept, [scope]: { ...kept[scope], ...limits } }
     return { ok: true, output: null }
   })
-  renderWithHost(<LimitSettings />, fakeHost('@openagt/usage-limit', { callComputer, openSettings }))
+  renderWithHost(<LimitSettings />, fakeHost('@openagt/automation-usage-limit', { callComputer, openSettings }))
   return { saves: () => callComputer.mock.calls.filter(([name]) => name === 'saveLimits').map(([, input]) => input) }
 }
 
@@ -61,9 +61,9 @@ afterEach(() => {
   openSettings.mockClear()
 })
 
-test('the module adds Settings › Usage limit, and nothing else', () => {
+test('the module adds Settings › Automation usage limit, and nothing else', () => {
   expect(Object.keys(definition.hooks)).toEqual(['ui.view'])
-  expect(definition.hooks['ui.view']!.map(view => [view.place, view.id])).toEqual([['settings.section', 'usage-limit']])
+  expect(definition.hooks['ui.view']!.map(view => [view.place, view.id])).toEqual([['settings.section', 'automation-usage-limit']])
 })
 
 describe('what stops automations, and where the accounts are now', () => {
@@ -167,7 +167,7 @@ describe('what is not known', () => {
   })
 
   test('the limits: it says they could not be read, and shows none', async () => {
-    renderWithHost(<LimitSettings />, fakeHost('@openagt/usage-limit', { callComputer: async () => ({ ok: false, error: 'torn' }) }))
+    renderWithHost(<LimitSettings />, fakeHost('@openagt/automation-usage-limit', { callComputer: async () => ({ ok: false, error: 'torn' }) }))
     expect((await screen.findByRole('alert')).textContent).toBe('Could not read the limits.')
     expect(screen.queryByRole('checkbox')).toBeNull()
   })
