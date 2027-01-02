@@ -332,18 +332,24 @@ export function AutomationsPage({ projects }: UiPageProps) {
                                           </Button>
                                         </div>
                                       )}
-                                      <SavedSwitch
-                                        checked={switched[id] ?? scheduled.on}
-                                        disabled={saving || down || scheduled.withPlugin !== undefined}
-                                        onSwitch={async next => {
-                                          setSwitched(current => ({ ...current, [id]: next }))
-                                          const answer = await save(id, switchRow(row, scheduled.automation, next), answer => (answer.ok ? undefined : { failed: `The switch was not saved: ${answer.error}` }))
-                                          setSwitched(({ [id]: _pressed, ...rest }) => rest)
-                                          return answer
-                                        }}
-                                        aria-label={`Run ${title} by itself`}
-                                        className={cn(!phone && 'ml-2')}
-                                      />
+                                      {/* One that comes and goes with its plugin has none: its line says so, and links the plugin's. Beside
+                                          rows that have one its room stays free, so the presses stand in one column. */}
+                                      {scheduled.withPlugin === undefined ? (
+                                        <SavedSwitch
+                                          checked={switched[id] ?? scheduled.on}
+                                          disabled={saving || down}
+                                          onSwitch={async next => {
+                                            setSwitched(current => ({ ...current, [id]: next }))
+                                            const answer = await save(id, switchRow(row, scheduled.automation, next), answer => (answer.ok ? undefined : { failed: `The switch was not saved: ${answer.error}` }))
+                                            setSwitched(({ [id]: _pressed, ...rest }) => rest)
+                                            return answer
+                                          }}
+                                          aria-label={`Run ${title} by itself`}
+                                          className={cn(!phone && 'ml-2')}
+                                        />
+                                      ) : (
+                                        !phone && automations.some(one => one.withPlugin === undefined) && <span aria-hidden className="ml-2 w-7" />
+                                      )}
                                       {phone && (
                                         <DropdownMenu>
                                           <DropdownMenuTrigger
@@ -559,13 +565,14 @@ function SwitchedOn({ host, project, at, agent, words }: { host: ModuleHost; pro
   )
 }
 
-/** Why a row's switch cannot be pressed: it comes and goes with its plugin, whose own switch the link opens. */
-function PartOf({ host, project, plugin }: { host: ModuleHost; project: UiProject; plugin: string }) {
+/** Why a row has no switch, and how to disable it: it comes and goes with its plugin, whose own switch the link opens. Wrapped whole on a phone, never cut: its end is the way out. */
+function WithPlugin({ host, project, title, plugin }: { host: ModuleHost; project: UiProject; title: string; plugin: string }) {
   return (
-    <span>
-      Part of {plugin}:{' '}
+    // Beside its dot's 16 px, so the lines it wraps to stand under its first.
+    <span className="inline-block max-w-[calc(100%-1rem)] align-top whitespace-normal">
+      On while the plugin {plugin} is on: to disable {title},{' '}
       <a href={host.settingsHref(PLUGINS_SETTINGS, project.id)} onClick={inPlace(() => host.openSettings(PLUGINS_SETTINGS, project.id))} className="focus-ring relative rounded-sm underline underline-offset-2 hover:text-foreground after:absolute after:-inset-y-1.5 after:inset-x-0">
-        switch that off instead
+        switch off that plugin
       </a>
     </span>
   )
@@ -598,7 +605,7 @@ function Stands({ host, project, scheduled, stopped }: { host: ModuleHost; proje
             <CodeWords text={decision} />
           </span>
         ),
-        scheduled.withPlugin !== undefined && <PartOf host={host} project={project} plugin={scheduled.withPlugin} />,
+        scheduled.withPlugin !== undefined && <WithPlugin host={host} project={project} title={rowTitle(scheduled)} plugin={scheduled.withPlugin} />,
         scheduled.withPlugin === undefined && switcher !== undefined && <SwitchedOn host={host} project={project} at={scheduled.switchedOn!.at} agent={scheduled.switchedOn!.by?.agent} words={switcher} />,
         pace(scheduled),
         saysAtOnce(scheduled) && atOnceWords(atOnce(scheduled)),
