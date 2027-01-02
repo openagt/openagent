@@ -127,7 +127,7 @@ describe('the line, in days from an even pace', () => {
 })
 
 describe('where each account stands', () => {
-  test('whether automations can use it now, or until when they wait, with the line on its bar', async () => {
+  test('whether automations can use it now, or have reached the limit and until when they wait, with the line on its bar', async () => {
     accounts = [
       account('Rom', { windows: week(11, 6) }),
       account('Suleiman', { windows: week(4, 3.5) }),
@@ -141,7 +141,7 @@ describe('where each account stands', () => {
     await slider()
     expect(rows()).toEqual([
       // 11% used and a day behind: once 11% + 1/7 of the week has gone by, 1.77 days into it, to the next quarter of an hour.
-      'Rom89% leftWait until Thu 1:30pm',
+      'Rom89% leftLimit reached, wait until Thu 1:30pm',
       'Suleiman96% leftCan use it until 64% is left',
       'Dani0% leftUsed up, resets Sun 7:00pm',
       'Dani_4Refused, next try in 1 h',
@@ -155,7 +155,7 @@ describe('where each account stands', () => {
   test('the accounts follow the line as it is dragged, before it is saved', async () => {
     const call = show(-1)
     const line = await slider()
-    expect(rows()).toEqual(['Rom89% leftWait until Thu 1:30pm'])
+    expect(rows()).toEqual(['Rom89% leftLimit reached, wait until Thu 1:30pm'])
     drag(line, 0)
     expect(rows()).toEqual(['Rom89% leftCan use it until 86% is left'])
     drag(line, 3.5)

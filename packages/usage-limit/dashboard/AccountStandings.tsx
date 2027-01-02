@@ -3,8 +3,9 @@ import type { CodingAgentAccount } from '@openagt/sessions/parts'
 import { accountWindows, standingOn, type Standing } from '../src/accounts.js'
 
 // Where each account stands with the line where it is: how much of it is left, the line on its bar,
-// and whether automations can use it now or until when they wait. Reckoned here as Automations asks
-// it before each session (`standingOn`), so it follows the slider as it is dragged.
+// and whether automations can use it now or have reached the limit, and until when they wait. Reckoned
+// here as Automations asks it before each session (`standingOn`), so it follows the slider as it is
+// dragged.
 
 const DAY_MS = 24 * 60 * 60_000
 const QUARTER_MS = 15 * 60_000
@@ -22,7 +23,7 @@ function words(standing: Standing, now: number): string {
       return standing.stopsAt < 0.5 ? 'Can use all of it' : `Can use it until ${Math.round(standing.stopsAt)}% is left`
     case 'waits':
       // To the next quarter of an hour: a reading in whole percents places it no closer, and it is never said too early.
-      return `Wait until ${moment(Math.ceil(standing.until / QUARTER_MS) * QUARTER_MS, now)}`
+      return `Limit reached, wait until ${moment(Math.ceil(standing.until / QUARTER_MS) * QUARTER_MS, now)}`
     case 'used-up':
       return standing.resetsAt === undefined ? 'Used up' : `Used up, resets ${moment(standing.resetsAt, now)}`
     case 'unread':
@@ -33,7 +34,7 @@ function words(standing: Standing, now: number): string {
 const upperFirst = (said: string): string => said.charAt(0).toUpperCase() + said.slice(1)
 
 /** The row's columns where it is wide; narrow, its name and what is left, then its bar, then its words, each on its line. */
-const COLUMNS = '@[40rem]:grid-cols-[9rem_minmax(0,1fr)_3.75rem_15rem]'
+const COLUMNS = '@[40rem]:grid-cols-[9rem_minmax(0,1fr)_3.75rem_16rem]'
 
 export function AccountStandings({ accounts, now, offset }: { accounts: readonly CodingAgentAccount[]; now: number; offset: number }) {
   return (
