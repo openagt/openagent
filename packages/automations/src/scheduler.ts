@@ -143,7 +143,7 @@ function projectDeps(repo: string, state: KeptState, schedule: Schedule, checkMs
     // All of the person's accounts on the agent; a teammate's and the shared ones for a session that is theirs.
     accounts: async (agent, caller) => agentAccounts(agent, caller, (await defaultsOf(settings, agent, caller)).account),
     usage: (agent, account) => readAccountUsage(plugins, agent, account),
-    // Where the plugins that limit unattended work let a session go, automation-usage-limits among them.
+    // Where the plugins that limit unattended work let a session go, automation-usage-limit among them.
     limit: async args => (settings !== undefined ? automationRoom(plugins, settings, { ...args, dir: repo }) : {}),
     mint: () => sessionIdFrom(now().toISOString()),
     writeMarker: card => writeMarker(repo, card),

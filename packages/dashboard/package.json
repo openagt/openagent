@@ -78,7 +78,7 @@
     "@openagt/ui-pane-files": "workspace:*",
     "@openagt/ui-renderer-markdown": "workspace:*",
     "@openagt/ui-renderer-mermaid": "workspace:*",
-    "@openagt/automation-usage-limits": "workspace:*",
+    "@openagt/automation-usage-limit": "workspace:*",
     "@openagt/user-info": "workspace:*"
   },
   "devDependencies": {

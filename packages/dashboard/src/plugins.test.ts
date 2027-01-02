@@ -21,7 +21,7 @@ test("Settings › Plugins lists the distribution's plugins with their rows, and
     assert.deepEqual(said((await onPlugins()).projects), said(rows), 'as every project has them')
     assert.deepEqual(
       said((await onPlugins()).computer),
-      ['opencode off', 'safe off', 'notifications-command off', 'notifications-browser on', 'discover on', 'report-bug off', 'ui-renderer-mermaid off', 'automation-usage-limits off', 'cleanup on', 'computer-resources on'],
+      ['opencode off', 'safe off', 'notifications-command off', 'notifications-browser on', 'discover on', 'report-bug off', 'ui-renderer-mermaid off', 'automation-usage-limit off', 'cleanup on', 'computer-resources on'],
       'notifications-browser, discover, cleanup and computer-resources start on, the others off',
     )
 

@@ -58,7 +58,7 @@ export const isScope = (value: string): value is Scope => /^(all|(claude|codex)(
 
 /** The limits of this computer, whoever's account it is and whoever the session is for: the ones a person changed. */
 export const LIMITS = defineSetting<SavedLimits>({
-  key: 'automation-usage-limits.limits',
+  key: 'automation-usage-limit.limits',
   scope: 'computer',
   default: {},
   parse: value => (typeof value === 'object' && value !== null && !Array.isArray(value) ? Object.fromEntries(Object.entries(value).flatMap(([scope, limits]) => (isScope(scope) ? [[scope, limitsIn(limits)]] : []))) : undefined),

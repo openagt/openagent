@@ -6,7 +6,7 @@ import type { AgentAccount, UsageWindow } from '@openagt/agent-driver'
 import { memoryStore } from '@openagt/local-data/testing'
 import type { AutomationRoom, AutomationsPlugin } from '@openagt/automations/plugin'
 import { LIMITS, limitsOn, roomOn, type LimitedAccount, type Limits, type SavedLimits } from './limits.js'
-import automationUsageLimitsModule from './module.js'
+import automationUsageLimitModule from './module.js'
 
 const NOW = Date.parse('2026-09-16T14:01:00.000Z')
 const DAY = 24 * 60 * 60_000
@@ -20,7 +20,7 @@ const CODEX: AgentAccount = { name: 'Rom C' }
 
 /** The plugin in a distribution with a store, on or off, with `limits` saved. */
 async function distribution(limits: SavedLimits = {}, on = true): Promise<Plugins> {
-  const plugins = createPlugins([{ module: automationUsageLimitsModule, on }], { store: memoryStore() })
+  const plugins = createPlugins([{ module: automationUsageLimitModule, on }], { store: memoryStore() })
   await plugins.settings.set(LIMITS, limits)
   return plugins
 }
@@ -55,8 +55,8 @@ async function room(plugins: Plugins, read: Record<string, UsageWindow[]>, { age
 const off: Limits = { left: { on: false, at: 20 }, speed: { on: false, at: 'slow-down-a-lot' } }
 
 test('a beta plugin kept per computer, off until a person switches it on: off, automations are not held, however little is left', async () => {
-  assert.equal(automationUsageLimitsModule.plugin?.scope, 'computer')
-  assert.match(automationUsageLimitsModule.plugin?.about ?? '', /^Beta\./)
+  assert.equal(automationUsageLimitModule.plugin?.scope, 'computer')
+  assert.match(automationUsageLimitModule.plugin?.about ?? '', /^Beta\./)
   assert.deepEqual(await room(await distribution({}, false), { 'This computer': [week(1)] }), { room: {}, asked: [] })
 })
 
