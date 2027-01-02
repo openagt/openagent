@@ -1,4 +1,4 @@
-import { withLocalBin } from './local-bin.js'
+import { withLocalBins } from './local-bin.js'
 import { refreshLoginShellPath } from './shell-path.js'
 import { holdingPort, startDashboard, type Dashboard } from './dashboard/server.js'
 import { createProjectRuntime } from './project-runtime.js'
@@ -101,7 +101,7 @@ export async function runOpenAgent(opts: RunOpenAgentOptions): Promise<OpenAgent
   const env = opts.env ?? process.env
   if (opts.prepare) await holdingPort(port, opts.prepare)
   // What a press installs is found at once, by the checks and by every session started from here.
-  withLocalBin(process.env)
+  withLocalBins(process.env)
   // On a computer shared by a team, a pick kept per person is the request's caller's (team/caller.ts).
   readCallersWith(currentCaller)
   // What the person's terminal runs is found by the checks and by every session started from here: the

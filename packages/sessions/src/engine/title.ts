@@ -237,10 +237,11 @@ export async function sweepNamingDirs(parent: string = tmpdir(), staleMs: number
  * Start a naming session: the coding agent on its small model, with no tools, in an empty folder of
  * its own (the top of this file says why). Never inside the session's copy either: an untracked
  * folder there is a dirty tree, and the branches rule never reclaims one. `undefined` for an agent
- * with no small model ({@link Driver.namingModel}); a session that cannot start rejects, its folder already gone.
+ * with no small model ({@link Driver.namingModel}) for a session on the model `on`; a session that cannot start rejects, its folder already gone.
  */
-export async function startNaming(driver: Driver, signal?: AbortSignal): Promise<NamingSession | undefined> {
-  const model = driver.namingModel
+export async function startNaming(driver: Driver, { on, signal }: { on?: string | undefined; signal?: AbortSignal } = {}): Promise<NamingSession | undefined> {
+  const { namingModel } = driver
+  const model = typeof namingModel === 'function' ? await namingModel(on, signal) : namingModel
   if (model === undefined) return undefined
   const dir = await mkdtemp(join(tmpdir(), NAMING_DIR_PREFIX))
   madeNamingDir(dir)
@@ -271,7 +272,7 @@ export async function startNaming(driver: Driver, signal?: AbortSignal): Promise
  */
 export async function nameFor(
   driver: Driver,
-  opts: { prompt: string; from?: NamedFrom; signal?: AbortSignal; timeoutMs?: number },
+  opts: { prompt: string; /** The model the session is on, where one is known. */ model?: string | undefined; from?: NamedFrom; signal?: AbortSignal; timeoutMs?: number },
 ): Promise<string | undefined> {
   const stop = new AbortController()
   const onAbort = () => stop.abort()
@@ -280,7 +281,7 @@ export async function nameFor(
   let naming: NamingSession | undefined
   let ready: ReadyPrompt | undefined
   try {
-    naming = await startNaming(driver, stop.signal)
+    naming = await startNaming(driver, { on: opts.model, signal: stop.signal })
     if (!naming) return undefined
     // Through a ready prompt where the driver has one: the same fresh turn, over at its answer
     // rather than when the agent's process is gone (`CodingAgentSession.ready`).
@@ -320,13 +321,13 @@ export interface AskedName {
 
 /**
  * Ask for the session's name: the one its starter is getting it ({@link NAME_FILE_ENV}), or, without
- * one or when the starter could not get one, of the coding agent here ({@link nameFor}).
+ * one or when the starter could not get one, of the coding agent here ({@link nameFor}), for a session on `model`.
  */
-export function askName(driver: Driver, prompt: string): AskedName {
+export function askName(driver: Driver, prompt: string, model?: string): AskedName {
   const stop = new AbortController()
   const file = process.env[NAME_FILE_ENV]
   delete process.env[NAME_FILE_ENV]
-  const asked = () => nameFor(driver, { prompt, signal: stop.signal })
+  const asked = () => nameFor(driver, { prompt, model, signal: stop.signal })
   const title = file === undefined ? asked() : givenName(file, stop.signal).then(given => (given === 'ask' ? asked() : given))
   return { title, stop }
 }

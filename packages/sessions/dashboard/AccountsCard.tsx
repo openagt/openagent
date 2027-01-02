@@ -1,9 +1,9 @@
 import { useEffect, useRef, useState, type ReactNode, type RefObject } from 'react'
 import { Check, Copy, Info, MoreHorizontal, Plus } from 'lucide-react'
 import { CodeWords, Button, ButtonLink, HEADING_PRESS_CLASS, isUnreachable, useAskOn, Dialog, DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger, FocusHome, usageLeft, Input, Panel, PanelGroup, Skeleton, Slot, Tooltip, TooltipContent, TooltipTrigger, cn, formatAge, formatDateTime, useModuleHost, useOpenAgentDown, usePerson, usePolled, type ModuleHost } from '@openagt/ui/module'
+import { InstallAgent } from '@openagt/sessions/parts'
 import { ClaudeLogo, CodexLogo } from './logos.js'
 import { server, useAgentStates } from './reads.js'
-import { InstallAgent } from './setup.js'
 import { useReadingAgain } from './reading-again.js'
 import { accountWindows, keptOutWords, pickedFirst, timeUntil, type AccountWindow } from './accounts.js'
 import type { CountedAccount } from './advice.js'
@@ -894,7 +894,8 @@ export function ConnectAgent({
  * adds one. Where this computer does not have the agent's program, the press installs it first.
  */
 function NoAccount({ agent, installed, primary, disabled, onAdd }: { agent: (typeof AGENTS)[number]; installed: boolean; /** Whether its press is the page's primary: the first agent's, while no agent has an account. */ primary: boolean; disabled: boolean; /** Told the press, which takes the keyboard back as the window closes. */ onAdd: (press: HTMLElement) => void }) {
-  const { states, reload } = useAgentStates(useModuleHost())
+  const host = useModuleHost()
+  const { states, reload } = useAgentStates(host)
   const state = installed ? undefined : states?.find(one => one.list === agent.id)
   return (
     <div className={cn(CELL, 'space-y-2')}>
@@ -915,7 +916,7 @@ function NoAccount({ agent, installed, primary, disabled, onAdd }: { agent: (typ
       {/* Its install, with the command it runs, under its name: the two take the row's width. */}
       {!installed && state && (
         <div className="pl-7">
-          <InstallAgent state={state} onChanged={() => void reload()} variant="secondary" />
+          <InstallAgent state={state} onChanged={() => void reload()} variant="secondary" host={host} />
         </div>
       )}
     </div>

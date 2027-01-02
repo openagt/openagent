@@ -190,7 +190,7 @@ export async function runSession(repo: string, opts: RunSessionOptions): Promise
     // asking takes seconds of its own (`title.ts`). Earlier still when whoever starts the session asked
     // already (`runProject`, before the git host's account is read), and only for a session that is
     // named at start ({@link namedAtStart}).
-    const named = opts.naming ?? (namedAtStart(opts) ? askName(opts.driver, opts.prompt) : undefined)
+    const named = opts.naming ?? (namedAtStart(opts) ? askName(opts.driver, opts.prompt, opts.model) : undefined)
 
     return runLeg(
       {

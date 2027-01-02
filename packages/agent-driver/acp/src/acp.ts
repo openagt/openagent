@@ -2,7 +2,7 @@ import { spawn as nodeSpawn } from 'node:child_process'
 import { createInterface } from 'node:readline'
 import { agentEnv, attachLog, combineFraming, combineSignals, continuingTurn, finishTurn, makeEmit, oneLine, promptExtras, promptSent, readWorkspaceFile, runCodingAgentTurn, steeredMessage, type Driver, type DriverEvent, type DriverModel, type DriverPromptOptions, type CodingAgentSession, type DriverStartOptions, type DriverTurn, type PersonalSetup, type SessionLog, type SpawnLike } from '@openagt/agent-driver'
 import type { AcpAgent } from './acp-agent.js'
-import { AcpTurnParser, DEFAULT_EFFORT, effortOption, initializeParams, modelOption, refusal, type BackgroundWaits } from './acp-turn.js'
+import { AcpTurnParser, DEFAULT_EFFORT, deletesSessions, effortOption, initializeParams, modelOption, refusal, startingModel, type BackgroundWaits } from './acp-turn.js'
 import { RpcClient, text, type Json } from './rpc.js'
 
 export interface AcpDriverOptions {
@@ -20,29 +20,38 @@ export interface AcpDriverOptions {
  * logins the agent has: what is one agent's own is its {@link AcpAgent}. It runs unrestricted: every
  * permission the agent asks for is given.
  *
- * What ACP has no word for, this driver does not do: a cap on the conversation, a session with no
- * tools, an account's usage.
+ * What ACP has no word for, this driver does not do: a cap on the conversation, an account's usage.
  */
 export class AcpDriver implements Driver {
   readonly id: AcpAgent['id']
   readonly fullWindowOnly = true
+  readonly namingModel?: (model: string | undefined, signal?: AbortSignal) => Promise<string | undefined>
 
   constructor(
     private readonly agent: AcpAgent,
     private readonly opts: AcpDriverOptions = {},
   ) {
     this.id = agent.id
+    if (agent.namingModel) {
+      this.namingModel = async (model, signal) => {
+        const models = await this.listModels(signal ? { signal } : {})
+        const on = model ?? models.find(one => one.recommended)?.id
+        return on !== undefined ? agent.namingModel!(on, models.map(({ id }) => id)) : undefined
+      }
+    }
   }
 
   async start(opts: DriverStartOptions): Promise<CodingAgentSession> {
     const env = { ...(this.opts.env ?? process.env), ...opts.env }
-    return new AcpSession(this.agent, { ...this.opts, env: await environmentOf(this.agent, env, opts.cwd, this.opts.personal, opts.skillsFolder) }, opts)
+    return new AcpSession(this.agent, { ...this.opts, env: await environmentOf(this.agent, env, opts.cwd, this.opts.personal, opts) }, opts)
   }
 
   /**
    * The models the agent offers on its logins, each with its levels of effort. ACP lists the
-   * models of a session, and the levels of the one it is on: so a session is opened, put on each
-   * model in turn, and closed with no prompt sent. A few hundred models take a second.
+   * models of a session, and the levels of the one it is on: so a session is opened, put on one
+   * model after the other, each once the one before is answered (asked all at once, OpenCode answers each
+   * with the levels of the last), and deleted with no prompt sent: kept, it would be the person's last
+   * session, whose model OpenCode starts the next on.
    */
   async listModels(opts: { signal?: AbortSignal } = {}): Promise<DriverModel[]> {
     const cwd = process.cwd()
@@ -72,22 +81,23 @@ export class AcpDriver implements Driver {
       const ask = (method: string, params: Json, then: (result: Json) => void): void =>
         rpc.request(method, params, result => (then(result), []), error => (failed(refusal(agent, error)), []))
       if (child.stdout) createInterface({ input: child.stdout }).on('line', line => void rpc.read(line, () => []))
-      ask('initialize', initializeParams(agent), () =>
+      ask('initialize', initializeParams(agent), able =>
         ask('session/new', { cwd, mcpServers: [] }, session => {
           const sessionId = text(session['sessionId'])
           const offered = modelOption(session)
           if (sessionId === undefined || offered === undefined) return failed(`${agent.label} answered without a model list`)
-          const models = new Map<string, DriverModel>()
+          const models: DriverModel[] = []
+          const starting = startingModel(agent, offered)
           const listed = (value: string, name: string, options: Json): void => {
             const efforts = (effortOption(options)?.choices ?? []).filter(choice => choice.value !== DEFAULT_EFFORT).map(({ value: id }) => ({ id }))
-            models.set(value, { id: value, name, ...(efforts.length > 0 ? { efforts } : {}), ...(value === offered.value ? { recommended: true as const } : {}) })
-            if (models.size < offered.choices.length) return
-            // Closed before the process ends: a session nobody prompted is then no session of the person's.
-            const inOrder = offered.choices.map(choice => models.get(choice.value)!)
-            ask('session/close', { sessionId }, () => settle(() => resolve(inOrder)))
+            const defaultEffort = startingEffort(efforts.map(({ id }) => id))
+            models.push({ id: value, name, ...(efforts.length > 0 ? { efforts } : {}), ...(defaultEffort !== undefined ? { defaultEffort } : {}), ...(value === starting ? { recommended: true as const } : {}), ...(agent.mayTrain?.(value) ? { mayTrain: true as const } : {}) })
           }
-          if (offered.choices.length === 0) return settle(() => resolve([]))
-          for (const { value, name } of offered.choices) ask('session/set_config_option', { sessionId, configId: offered.id, value }, options => listed(value, name, options))
+          const next = ([choice, ...rest]: typeof offered.choices): void => {
+            if (choice === undefined) return ask(deletesSessions(able) ? 'session/delete' : 'session/close', { sessionId }, () => settle(() => resolve(models)))
+            ask('session/set_config_option', { sessionId, configId: offered.id, value: choice.value }, options => (listed(choice.value, choice.name, options), next(rest)))
+          }
+          next(offered.choices)
         }),
       )
     })
@@ -96,8 +106,15 @@ export class AcpDriver implements Driver {
 
 const MODELS_TIMEOUT_MS = 30_000
 
-async function environmentOf(agent: AcpAgent, env: NodeJS.ProcessEnv, cwd: string, personal?: PersonalSetup, skillsFolder?: string): Promise<NodeJS.ProcessEnv> {
-  return (await agent.environment?.(env, { cwd, ...(personal !== undefined ? { personal } : {}), ...(skillsFolder !== undefined ? { skillsFolder } : {}) })) ?? env
+/** The level a model thinks at where none is picked, of its `levels`, the least first: `medium`, else the middle one, the lower of two. `none` is no thinking, and is passed over where there is another. */
+function startingEffort(levels: readonly string[]): string | undefined {
+  if (levels.includes('medium')) return 'medium'
+  const thinking = levels.filter(level => level !== 'none')
+  return thinking[Math.floor((thinking.length - 1) / 2)] ?? levels[0]
+}
+
+async function environmentOf(agent: AcpAgent, env: NodeJS.ProcessEnv, cwd: string, personal?: PersonalSetup, { skillsFolder, noTools }: Pick<DriverStartOptions, 'skillsFolder' | 'noTools'> = {}): Promise<NodeJS.ProcessEnv> {
+  return (await agent.environment?.(env, { cwd, ...(personal !== undefined ? { personal } : {}), ...(skillsFolder !== undefined ? { skillsFolder } : {}), ...(noTools ? { asksFirst: true } : {}) })) ?? env
 }
 
 let sessionCounter = 0
@@ -149,6 +166,7 @@ class AcpSession implements CodingAgentSession {
         ...(opts.model !== undefined ? { model: opts.model } : {}),
         ...(opts.effort !== undefined ? { effort: opts.effort } : {}),
         ...(resumeId !== undefined ? { resumeId } : {}),
+        ...(this.startOpts.noTools ? { noTools: true } : {}),
       },
       this.config.waits,
     )

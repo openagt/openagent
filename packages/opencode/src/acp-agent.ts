@@ -1,5 +1,7 @@
 import { object, text, type AcpAgent, type AcpCall, type ChildUpdate, type Json } from '@openagt/agent-driver-acp'
 import { opencodeEnvironment } from './environment.js'
+import { mayTrain } from './free-models.js'
+import { namingModel } from './naming-model.js'
 
 // OpenCode as an ACP agent (`opencode acp`), as observed on OpenCode 2.7.0: what its tools take and
 // answer, and what it adds to the protocol.
@@ -23,6 +25,8 @@ export const OPENCODE: AcpAgent = {
   signIn: 'run `opencode auth login` in a terminal, then start again.',
   clientMeta: { [CHILD_UPDATES]: true },
   environment: opencodeEnvironment,
+  mayTrain,
+  namingModel,
   argument: call => text(call.input[ARGUMENTS[call.name] ?? '']),
   summary: call => (call.name === 'shell' ? undefined : text(call.input['description'])),
   exitCode(call) {

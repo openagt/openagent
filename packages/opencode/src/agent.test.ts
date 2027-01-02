@@ -36,6 +36,7 @@ test('ready: OpenCode is there and recent enough; one that is missing or too old
   const missing = await ready(on('', { probe: async () => ({ ok: false, missing: true, output: '' }) }))
   assert.equal(missing.problems.length, 1)
   assert.match(missing.problems[0]!, /install OpenCode/)
+  assert.deepEqual([missing.fix?.kind, missing.fix?.command], ['install', 'curl -fsSL https://opencode.ai/v2/install | bash'])
 })
 
 test('ready: a part of the setup that is off and that OpenCode cannot leave out is a warning', async () => {

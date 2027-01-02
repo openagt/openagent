@@ -669,3 +669,46 @@ describe('the control under the message box', () => {
     expect(within(document.body).getByRole('menuitemcheckbox', { name: 'Claude Code account Dani' })).toBeTruthy()
   })
 })
+
+describe('a coding agent not on this computer', () => {
+  const MISSING = { ...OFFERED[1]!, models: { models: [], error: '`codex` not found', missing: true } }
+  const STATE = { agent: 'codex', label: 'Codex', list: 'codex', ready: false, problem: '`codex` not found', fix: { kind: 'install', command: 'install codex', problem: '`codex` not found' } }
+
+  test('is installed from where it is picked, in the launcher and in a profile, with the command said; the agents are read again once it is there', async () => {
+    for (const box of ['launcher', 'profile'] as const) {
+      const { host, callComputer } = hostFor({ agents: [OFFERED[0], MISSING], states: [STATE], install: { ok: true } })
+      renderWithHost(<Box box={box} />, host)
+      const press = await screen.findByRole('button', { name: 'Install Codex' })
+      expect(screen.getByText('install codex')).toBeTruthy()
+      const reads = (): number => callComputer.mock.calls.filter(([name]) => name === 'agents').length
+      const before = reads()
+      callComputer.mockImplementation(async (name: string) => ({ ok: true, output: ({ agents: OFFERED, defaults: DEFAULTS, list: LISTED, usage: USED, states: [{ ...STATE, ready: true }], install: { ok: true } } as Record<string, unknown>)[name] }))
+      fireEvent.click(press)
+      await waitFor(() => expect(screen.queryByRole('button', { name: 'Install Codex' })).toBeNull())
+      expect(callComputer).toHaveBeenCalledWith('install', { agent: 'codex' })
+      await waitFor(() => expect(reads()).toBeGreaterThan(before))
+      cleanup()
+      forgetRemembered()
+    }
+  })
+
+  test('no row is drawn where every agent is here', async () => {
+    const { host, callComputer } = hostFor({ states: [STATE] })
+    renderWithHost(<Box box="launcher" />, host)
+    await screen.findByRole('radiogroup', { name: 'Coding agent' })
+    expect(screen.queryByText('Not installed')).toBeNull()
+    expect(callComputer.mock.calls.some(([name]) => name === 'states')).toBe(false)
+  })
+})
+
+test('a model that may learn from what is sent to it is marked, in view and under More, and a line under the models says what the mark is', async () => {
+  const models = ['Able', 'Bold', 'Calm', 'Deft', 'Even'].map(name => ({ id: name.toLowerCase(), name, ...(name === 'Able' || name === 'Even' ? { mayTrain: true } : {}) }))
+  const { host } = hostFor({ agents: [{ ...OFFERED[0], models: { models } }], defaults: { 'claude-code': { model: 'bold', efforts: {} } } })
+  renderWithHost(<Box box="launcher" />, host)
+  const row = await screen.findByRole('radiogroup', { name: 'Model' })
+  const marked = within(row).getByRole('radio', { name: 'Able' })
+  expect(marked.getAttribute('aria-description')).toBe('Able: may use what you send to improve the model')
+  expect(within(row).getByRole('radio', { name: 'Bold' }).querySelector('svg')).toBeNull()
+  expect(marked.querySelector('svg')).toBeTruthy()
+  expect(row.closest('[data-setup-line]')!.textContent).toMatch(/May use what you send to improve the model$/)
+})

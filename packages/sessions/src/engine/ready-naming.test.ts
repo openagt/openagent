@@ -164,6 +164,12 @@ test('a bare command and an agent with no small model are not named here', async
   assert.equal(await none.name('/repo', 'fix the login test', 'codex'), undefined)
   assert.equal(plain.starts.length, 0)
   await none.close()
+  // Nor does one whose small model depends on the session's: the session asks for its name itself.
+  const per = new ReadyNaming({ setup: setupOf({ ...withNone, namingModel: async () => 'p/small' }) })
+  await per.prepare('/repo', 'opencode')
+  assert.equal(await per.name('/repo', 'fix the login test', 'opencode'), undefined)
+  assert.equal(plain.starts.length, 0)
+  await per.close()
 })
 
 test('a session that waited too long is not asked: it is replaced', async () => {

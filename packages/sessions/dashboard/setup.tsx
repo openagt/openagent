@@ -1,39 +1,13 @@
-import { useEffect, useRef, useState } from 'react'
-import { Dialog, FixAction, useModuleHost, type UiActionAt, type UiActionResult } from '@openagt/ui/module'
-import type { AgentState } from '../src/in-dashboard/server.js'
+import { useEffect, useRef } from 'react'
+import { Dialog, useModuleHost, type UiActionAt, type UiActionResult } from '@openagt/ui/module'
+import { InstallAgent } from '@openagt/sessions/parts'
 import { agentOfItem } from '../src/in-dashboard/attention-items.js'
 import { ConnectAgent, isAccountsList, useAddAccount, type AgentId } from './AccountsCard.js'
 import { server, useAgentStates } from './reads.js'
 
 // What gets a coding agent running here, where the shell draws what needs the person
 // (`ui.attention`, the items `../src/in-dashboard/attention.ts` says): the install of an agent whose program
-// is missing, run with the command its package declared, and the window an account is added in.
-
-/** The press that installs an agent's program, with the command it runs, while it runs, and why it failed. */
-export function InstallAgent({ state, onChanged, size, variant }: { state: AgentState; onChanged: () => void; size?: 'default' | 'sm' | undefined; variant?: 'secondary' | undefined }) {
-  const host = useModuleHost()
-  const [error, setError] = useState<string | undefined>()
-  if (state.ready || state.fix?.kind !== 'install') return null
-  const press = async (): Promise<void> => {
-    setError(undefined)
-    const done = await server(host).install({ agent: state.agent })
-    if (!done.ok) setError(done.error)
-    onChanged()
-  }
-  const failed = error ?? state.failed
-  return (
-    <FixAction
-      size={size}
-      variant={variant}
-      label={`Install ${state.label}`}
-      busy={state.fixing !== undefined}
-      busyWords={`Installing ${state.label}…`}
-      command={state.fix.command}
-      {...(failed !== undefined ? { failed } : {})}
-      onPress={() => void press()}
-    />
-  )
-}
+// is missing (`parts/InstallAgent.tsx`), and the window an account is added in.
 
 /** Install the agent an item is about: the press under the line above the message box. */
 export const installFix: UiActionAt<'attention.fix'> = {
@@ -69,7 +43,7 @@ function ConnectDialog({ on, onDone }: { on: { item?: string }; onDone: (result?
       <div className="mt-4 flex max-w-full flex-wrap items-center gap-2">
         {(states ?? []).map((state, at) =>
           state.fix?.kind === 'install' && !state.ready ? (
-            <InstallAgent key={state.agent} state={state} onChanged={() => void reload()} {...(at === 0 ? {} : { variant: 'secondary' as const })} />
+            <InstallAgent key={state.agent} state={state} onChanged={() => void reload()} host={host} {...(at === 0 ? {} : { variant: 'secondary' as const })} />
           ) : state.list !== undefined && isAccountsList(state.list) ? (
             <ConnectAgent key={state.agent} agent={state.list} primary={at === 0} onConnected={done} />
           ) : null,

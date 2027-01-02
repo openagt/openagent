@@ -47,8 +47,12 @@ export interface AcpAgent {
   readonly signIn: string
   /** What this client says it takes of what the agent adds to ACP (`clientCapabilities._meta`). */
   readonly clientMeta?: Json
-  /** The environment it runs in: `env`, with what gives it the folders of skills in `skillsFolder` and keeps out the parts of the person's setup that are off. */
-  environment?(env: NodeJS.ProcessEnv, opts: { cwd: string; skillsFolder?: string; personal?: PersonalSetup }): Promise<NodeJS.ProcessEnv>
+  /** The environment it runs in: `env`, with what gives it the folders of skills in `skillsFolder`, keeps out the parts of the person's setup that are off, and, with `asksFirst`, has it ask before it uses any tool. */
+  environment?(env: NodeJS.ProcessEnv, opts: { cwd: string; skillsFolder?: string; personal?: PersonalSetup; asksFirst?: boolean }): Promise<NodeJS.ProcessEnv>
+  /** Whether the provider of `model` may use what is sent to it to improve the model: such a model is run only where it is picked. */
+  mayTrain?(model: string): boolean
+  /** The one of `models` that names a session on `model`, by their ids; none, and it is not named. */
+  namingModel?(model: string, models: readonly string[]): string | undefined
   /** The one argument that says what a call does. Unsaid: its files, else its title. */
   argument?(call: AcpCall): string | undefined
   /** The agent's own few words for what a call does. */

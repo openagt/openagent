@@ -109,9 +109,11 @@ export interface AgentModels {
   value: string
   label: string
   /** Its models, each with the levels of effort it takes: none for one that takes none. */
-  models: readonly { value: string; label: string; efforts?: readonly DriverEffort[] }[]
+  models: readonly { value: string; label: string; efforts?: readonly DriverEffort[]; /** Its provider may use what is sent to it to improve the model. */ mayTrain?: true }[]
   /** Why it lists no model, in words: it is still being asked, or could not say. */
   modelsNote?: string
+  /** Its program is not on this computer. */
+  missing?: true
 }
 
 /** A model's name as its agent lists it, the id itself for one it does not list. */
